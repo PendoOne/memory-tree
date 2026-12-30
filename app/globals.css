@@ -2841,3 +2841,120 @@ button:focus-visible {
 .hud-top.is-intro {
   z-index: 70;
 }
+
+/* ========================================================================== */
+/*            v2.1 · tablet labels, editor link, draft preview pill           */
+/* ========================================================================== */
+
+/* Narrow / portrait desktops: compact beside-the-bauble pills that never get
+   clipped by the edges of the screen. */
+.ornament-label.is-compact {
+  flex-wrap: nowrap;
+  gap: 5px;
+  width: max-content;
+  max-width: 178px;
+  padding: 4px 9px 4px 4px;
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  white-space: normal;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.ornament-label.is-compact .ornament-label__num {
+  width: 20px;
+  height: 20px;
+  font-size: 10.5px;
+}
+
+.ornament-label.is-compact .ornament-label__text {
+  display: block;
+  max-width: 118px;
+  white-space: normal;
+}
+
+.ornament-label.is-compact .ornament-label__mark {
+  flex: none;
+  font-size: 9px;
+}
+
+/* Discreet "create yours" entry on the intro screen. */
+.intro-create {
+  position: absolute;
+  right: clamp(1rem, 3vw, 2.4rem);
+  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 174, 97, 0.2);
+  background: rgba(5, 18, 13, 0.42);
+  color: rgba(232, 220, 192, 0.5);
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: color 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+}
+
+.intro-create:hover {
+  color: var(--gold-bright);
+  border-color: rgba(214, 174, 97, 0.55);
+  background: rgba(9, 28, 20, 0.72);
+}
+
+/* Draft preview pill (only shown when opening /?draft=1 from the editor). */
+.draft-pill {
+  position: fixed;
+  top: max(1.15rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.48rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 210, 142, 0.55);
+  background: rgba(7, 22, 16, 0.86);
+  color: var(--gold-bright);
+  font-family: "Manrope", "PingFang SC", system-ui, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.draft-pill:hover {
+  background: rgba(14, 40, 29, 0.94);
+}
+
+@media (max-width: 820px) {
+  .intro-create {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    padding: 0.34rem 0.72rem;
+    font-size: 0.5rem;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+  }
+
+  .draft-pill {
+    top: auto;
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    font-size: 0.56rem;
+    padding: 0.42rem 0.78rem;
+  }
+}

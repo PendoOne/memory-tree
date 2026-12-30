@@ -81,6 +81,15 @@ export default function IntroOverlay({ lang, onBegin }: IntroOverlayProps) {
         <span className="intro-footer__dot">·</span>
         <span>{c.intro.footerRight}</span>
       </div>
+
+      <a
+        className="intro-create"
+        href="./create.html"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <span aria-hidden="true">✎</span> {c.intro.create}
+      </a>
     </motion.div>
   );
 }

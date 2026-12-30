@@ -1,5 +1,5 @@
-import BirthdayExperience from "@/components/BirthdayExperience";
+import ExperienceRoot from "@/components/ExperienceRoot";
 
 export default function Page() {
-  return <BirthdayExperience />;
+  return <ExperienceRoot />;
 }

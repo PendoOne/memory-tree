@@ -11,7 +11,7 @@ import "@fontsource/manrope/600.css";
 import "@fontsource/italianno/400.css";
 import "./globals.css";
 
-import { CONFIG, memories, site } from "@/lib/content";
+import { CONFIG, site } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: `${site.title} — a birthday wish for ${CONFIG.name}`,
@@ -49,11 +49,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        {memories.map((memory, index) => (
-          <link key={index} rel="preload" as="image" href={memory.img} />
-        ))}
-      </head>
       <body>{children}</body>
     </html>
   );

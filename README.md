@@ -15,17 +15,33 @@ npm run export               # 静态导出到 out/（GitHub Pages 用）
 
 需要 Node 18+（开发时使用 Node 22）。项目为纯前端静态页面 + 本地资源，无数据库、无后台、无支付。
 
-## 定制你的贺卡：只改 `content/config.ts`
+## 定制你的贺卡（可视化编辑器，无需改代码）
 
-所有客户内容和 3D 场景完全解耦，只需要改文件顶部的 `CONFIG` 对象：
+站点自带一个浏览器编辑器：**`https://pendoone.github.io/memory-tree/create.html`**（初始页右下角「✎ 制作同款贺卡」也能进入）。
+
+1. 打开编辑器，填写收卡人 / 送礼人、默认语言、定时解锁时间、结尾祝福，编辑生日信件。
+2. 在「回忆玻璃球」里上传照片（自动裁成 4:5 并压缩到约 100KB 内，最多 8 个），填写标题和文字；可添加 / 移除回忆。
+3. 点 **预览贺卡** 在新标签页即时查看效果（读取本机草稿 `localStorage`，不影响线上）。
+4. 满意后点 **导出 content.json** —— 得到的 `content.json` 已内嵌所有照片（data URL），无需单独传图。
+5. 打开 GitHub 仓库 `PendoOne/memory-tree` → `public` 文件夹 → **Add file → Upload files** → 上传并覆盖 `content.json` → Commit，等约 1 分钟 Actions 自动部署，线上所有人即看到新内容。
+
+### 内容加载优先级
+
+1. `?draft=1` 预览地址：读取浏览器本机草稿（编辑器「预览贺卡」自动使用）。
+2. `public/content.json`：线上正式内容（编辑器导出的文件，内嵌照片或引用路径均可）。
+3. `content/config.ts` 里的 `CONFIG`：构建时内置的默认内容（Emma / Alex 示例），也是类型定义与文案样板。
+
+> 直接改 `content/config.ts` 也能生效（没有 `public/content.json` 时用它兜底）；如果同时存在 `content.json`，线上优先读取 `content.json`。
+
+### `CONFIG` / `content.json` 字段
 
 ```ts
-export const CONFIG = {
+{
   name: "Emma",              // 收卡人姓名
   from: "Alex",              // 送礼人姓名
-  memories: [                // 回忆：默认 4 条，任意长度，最多 8 条
+  memories: [                // 回忆：任意长度，最多 8 条
     {
-      img: "photos/memory-01.jpg",  // 放在 public/ 下，或完整 https 链接
+      img: "photos/memory-01.jpg",  // public/ 下的路径、完整 https 链接或 data URL
       title: "The night we found the lights",
       text: "一段属于这张照片的话……",
       accent: "#D6AE61",             // 可选：玻璃球内的点缀色
@@ -42,12 +58,12 @@ export const CONFIG = {
   unlockTime: "",            // 定时解锁，例如 "2026-12-31T23:59:59+08:00"；留空 "" 不锁定
   lang: "zh",                // 默认界面语言："zh" 中文 / "en" English
   finalMessage: "结尾页的专属祝福……",
-};
+}
 ```
 
-- **照片**：放进 `public/photos/`，`img` 写成 `photos/xxx.jpg`（相对路径即可，GitHub Pages 子路径下也能正常加载）。建议 4:5 竖图、宽约 1100px。
-- **玻璃球数量**：`memories` 数组任意长度（默认 4 条，最多 8 条，超出部分会被截断）。玻璃球沿树的单螺旋自动排布，编号 `01 / 02 / 03…` 自动生成；每个球内的圆形照片就是该条的 `img`，所以「玻璃球外观」也可以直接通过换图来定制。
-- **中英文切换**：界面文案（标题、按钮、提示、信件框架、锁定页）内置中英双语，右上角 `中 / EN` 切换，默认跟随 `CONFIG.lang`；客户写进 `CONFIG` 的名字、祝福、回忆标题和正文保持原文不翻译。
+- **照片**：编辑器会自动压缩；手动放置时把图片放进 `public/photos/`，`img` 写 `photos/xxx.jpg`（相对路径，GitHub Pages 子路径下也能正常加载）。建议 4:5 竖图、宽约 1100px。
+- **玻璃球数量**：`memories` 最多 8 条（超出截断）。玻璃球沿树的单螺旋自动排布，编号 `01 / 02 / 03…` 自动生成；每个球内的圆形照片就是该条的 `img`。
+- **中英文切换**：界面文案（标题、按钮、提示、信件框架、锁定页）内置中英双语，右上角 `中 / EN` 切换，默认跟随 `lang`；客户写进配置的名字、祝福、回忆标题和正文保持原文不翻译。
 
 ## 互动流程
 
@@ -79,9 +95,12 @@ Next.js 15（App Router）· TypeScript · React Three Fiber · Three.js · @rea
 
 ```
 app/                    layout、page、全局样式、favicon
-content/config.ts       客户定制内容（只改这一处）
-lib/                    content / i18n / tree 几何 / 程序化纹理 / 环境音 / shareCard
+content/config.ts       内置默认内容与字段类型（兜底内容）
+public/content.json     线上正式内容（由编辑器导出 / 上传）
+public/create.html      浏览器可视化编辑器（/create.html）
+lib/                    content / runtimeConfig / i18n / tree 几何 / 程序化纹理 / 环境音 / shareCard
 components/
+  ExperienceRoot.tsx      读取 content.json / 草稿后再挂载体验
   BirthdayExperience.tsx  状态机、流程锁定、许愿飞行、弹窗编排
   MemoryTree.tsx          Canvas、相机、灯光、树体、串灯、背景
   TreeOrnaments.tsx       可点击玻璃球（螺旋布局 + 球内照片 + 编号标签）

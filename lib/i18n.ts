@@ -9,6 +9,7 @@ const zh = {
     hint: "建议打开声音，体验更沉浸",
     footerLeft: "互动生日贺卡",
     footerRight: "为你而做",
+    create: "制作同款贺卡",
     ariaLine: "一点点魔法，正在等你…… 点击开始",
   },
   loading: "点亮灯火中……",
@@ -109,7 +110,7 @@ const zh = {
     body: "这张生日贺卡需要 3D 才能盛开，而你的浏览器关闭了 WebGL。请用最新版 Chrome、Safari、Edge 或 Firefox 并开启硬件加速后再来看看。",
   },
   shareCard: {
-    eyebrow: "心愿已挂上星星",
+    eyebrow: "愿望已挂上星星",
   },
 };
 
@@ -124,6 +125,7 @@ const en: Widen<typeof zh> = {
     hint: "Best experienced with sound on",
     footerLeft: "An interactive birthday keepsake",
     footerRight: "Made to be kept",
+    create: "Create yours",
     ariaLine: "A little magic is waiting for you... Click to begin",
   },
   loading: "Lighting the lanterns…",
@@ -224,7 +226,7 @@ const en: Widen<typeof zh> = {
     body: "This birthday card blooms in 3D, and your browser has WebGL turned off. Open it in a recent version of Chrome, Safari, Edge or Firefox with hardware acceleration enabled to step inside.",
   },
   shareCard: {
-    eyebrow: "A WISH UPON THE STAR",
+    eyebrow: "MAKE A WISH",
   },
 };
 

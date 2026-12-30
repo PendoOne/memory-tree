@@ -105,7 +105,7 @@ export async function buildWishCard(
   const greetingRest = comma >= 0 ? greeting.slice(comma + 1).trim() : "";
   const message = getFinalMessage();
   const signoff = fmt(copy.ending.signoff, { from: CONFIG.from });
-  const eyebrow = copy.shareCard.eyebrow;
+  const eyebrow = copy.ending.eyebrow; // keep the card copy identical to the HTML ending
 
   /* ------------------------------ backdrop ------------------------------ */
   const base = ctx.createLinearGradient(0, 0, 0, H);

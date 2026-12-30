@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
+<title>Memory Tree · 贺卡编辑器</title>
+<style>
+  :root {
+    --forest: #10291f;
+    --ink: #07130f;
+    --gold: #d6ae61;
+    --gold-bright: #f2d28e;
+    --wine: #8a493d;
+    --cream: #e8dcc0;
+    --line: rgba(214, 174, 97, 0.26);
+    --card: rgba(10, 29, 21, 0.86);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--cream);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, rgba(214, 174, 97, 0.16), transparent 62%),
+      radial-gradient(900px 700px at 92% 8%, rgba(26, 72, 54, 0.42), transparent 60%),
+      linear-gradient(180deg, #0a2119 0%, #07130f 46%, #04100c 100%);
+    background-attachment: fixed;
+  }
+  a { color: var(--gold-bright); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 14px clamp(16px, 4vw, 42px);
+    background: rgba(4, 16, 12, 0.82);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .brand__mark { color: var(--gold-bright); font-size: 18px; }
+  .brand__name { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 23px; color: #f4ebd6; letter-spacing: .02em; }
+  .brand__tag { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: rgba(232, 220, 192, .55); white-space: nowrap; }
+  .topbar__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line);
+    background: rgba(8, 24, 17, .65); color: var(--cream);
+    font-size: 13px; letter-spacing: .04em; cursor: pointer; text-decoration: none;
+    transition: .2s ease; white-space: nowrap;
+  }
+  .btn:hover { border-color: rgba(242, 210, 142, .7); background: rgba(14, 40, 29, .85); }
+  .btn--primary {
+    border-color: rgba(242, 210, 142, .7);
+    background: linear-gradient(135deg, #e9c881, #c99a4e);
+    color: #1a1208; font-weight: 600;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .35), 0 0 24px rgba(214, 174, 97, .2);
+  }
+  .btn--primary:hover { filter: brightness(1.05); background: linear-gradient(135deg, #e9c881, #c99a4e); }
+  .btn--small { padding: 6px 12px; font-size: 12px; }
+  .btn:disabled { opacity: .42; cursor: not-allowed; filter: grayscale(.4); }
+
+  .wrap { width: min(980px, 100%); margin: 0 auto; padding: clamp(18px, 4vw, 36px) clamp(14px, 4vw, 28px) 80px; }
+
+  .notice {
+    border: 1px solid rgba(214, 174, 97, .32);
+    border-radius: 16px;
+    padding: 16px 18px;
+    background: linear-gradient(150deg, rgba(20, 54, 39, .72), rgba(6, 20, 14, .78));
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .32);
+    font-size: 13.5px;
+    color: rgba(232, 220, 192, .82);
+  }
+  .notice b { color: var(--gold-bright); font-weight: 600; }
+  .notice ol { margin: 8px 0 0; padding-left: 20px; }
+  .notice li { margin: 3px 0; }
+  .notice .muted { color: rgba(232, 220, 192, .52); }
+
+  .card {
+    position: relative;
+    margin-top: 20px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: clamp(16px, 3vw, 26px);
+    background: var(--card);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .04);
+  }
+  .card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .card h2 {
+    margin: 0; font-family: Georgia, "Times New Roman", "Songti SC", serif; font-weight: 500;
+    font-size: clamp(20px, 2.6vw, 24px); color: #f4ebd6; letter-spacing: .02em;
+  }
+  .card__count { font-size: 11px; letter-spacing: .18em; color: var(--gold); text-transform: uppercase; }
+  .tip { margin: 2px 0 16px; font-size: 12.5px; color: rgba(232, 220, 192, .52); }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field--full { grid-column: 1 / -1; }
+  .field label { font-size: 11.5px; letter-spacing: .12em; color: rgba(232, 220, 192, .62); }
+  .field label em { font-style: normal; color: rgba(232, 220, 192, .36); letter-spacing: .02em; margin-left: 4px; }
+  .input, select.input, textarea.input {
+    width: 100%; border-radius: 10px; border: 1px solid rgba(214, 174, 97, .24);
+    background: rgba(4, 14, 10, .62); padding: 10px 12px; color: #f4ebd6;
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  textarea.input { resize: vertical; min-height: 84px; line-height: 1.65; }
+  .input::placeholder { color: rgba(232, 220, 192, .3); }
+  .input:focus { border-color: rgba(242, 210, 142, .72); box-shadow: 0 0 0 3px rgba(214, 174, 97, .1); }
+  select.input { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%); background-position: calc(100% - 18px) 18px, calc(100% - 13px) 18px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
+  select.input option { background: #0b2118; color: #f4ebd6; }
+  .row-inline { display: flex; gap: 8px; align-items: center; }
+  .row-inline .input { flex: 1; }
+  input[type="datetime-local"].input { color-scheme: dark; }
+
+  /* Memories */
+  .mems { display: flex; flex-direction: column; gap: 14px; }
+  .mem {
+    display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px;
+    padding: 14px; border-radius: 14px; border: 1px solid rgba(214, 174, 97, .18);
+    background: rgba(4, 15, 11, .44);
+  }
+  .mem__photo {
+    position: relative; width: 100%; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; cursor: pointer;
+    border: 1px dashed rgba(214, 174, 97, .48); background: rgba(8, 26, 19, .7);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: rgba(232, 220, 192, .62); font-size: 12px; letter-spacing: .05em; line-height: 1.5;
+    transition: border-color .2s, background .2s; padding: 0; width: 100%;
+  }
+  .mem__photo:hover, .mem__photo.is-drag { border-color: var(--gold-bright); background: rgba(14, 40, 29, .82); }
+  .mem__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mem__photo .plus { font-size: 22px; display: block; margin-bottom: 4px; color: var(--gold); }
+  .mem__meta { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .mem__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mem__no { font-family: Georgia, serif; font-size: 15px; color: var(--gold-bright); letter-spacing: .12em; }
+  .mem__size { font-size: 11px; color: rgba(232, 220, 192, .4); margin-left: 8px; letter-spacing: .02em; }
+  .mem__remove { border: none; background: none; color: rgba(232, 220, 192, .45); font-size: 12px; cursor: pointer; padding: 3px 6px; border-radius: 6px; }
+  .mem__remove:hover { color: #e7a08f; background: rgba(138, 73, 61, .18); }
+  .mem__remove:disabled { opacity: .25; cursor: not-allowed; }
+  .mems__add { margin-top: 14px; width: 100%; border-style: dashed; padding: 12px; border-radius: 12px; }
+  .mems__full { margin-top: 12px; font-size: 12px; color: rgba(232, 220, 192, .5); }
+
+  .statusline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; font-size: 12px; color: rgba(232, 220, 192, .48); }
+  .statusline .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); display: inline-block; }
+
+  .actions-bottom { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 26px; }
+
+  .toast {
+    position: fixed; left: 0; right: 0; bottom: 26px; margin: 0 auto; width: fit-content; max-width: 90vw;
+    padding: 11px 20px; border-radius: 999px; border: 1px solid rgba(214, 174, 97, .5);
+    background: rgba(7, 22, 16, .95); color: #f4ebd6; font-size: 13.5px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .5); z-index: 60;
+    opacity: 0; transform: translateY(10px); pointer-events: none; transition: .28s ease; text-align: center;
+  }
+  .toast.is-on { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 720px) {
+    .grid, .grid--3 { grid-template-columns: 1fr; }
+    .mem { grid-template-columns: 1fr; }
+    .mem__photo { max-width: 200px; margin: 0 auto; }
+    .topbar { padding: 11px 14px; }
+    .brand__name { font-size: 20px; }
+    .brand__tag { display: none; }
+    .topbar__actions { width: 100%; }
+    .topbar__actions .btn { flex: 1; padding: 8px 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand__mark">✦</span>
+    <span class="brand__name">Memory Tree</span>
+    <span class="brand__tag">贺卡编辑器</span>
+  </div>
+  <div class="topbar__actions">
+    <button type="button" class="btn btn--small" id="newBlankBtn" title="清空当前内容，从空白贺卡开始">新建空白</button>
+    <button type="button" class="btn btn--small" id="loadLiveBtn" title="放弃本机草稿，重新读取线上 content.json">载入线上内容</button>
+    <button type="button" class="btn btn--small" id="saveDraftBtn">保存草稿</button>
+    <button type="button" class="btn" id="previewBtn">预览贺卡</button>
+    <button type="button" class="btn btn--primary" id="exportBtn">导出 content.json</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="notice">
+    <b>三步制作属于你的贺卡</b>（这里的修改只保存在你这台设备的浏览器里，不会影响线上，直到你上传导出的文件）
+    <ol>
+      <li>在下面改名字、上传照片、写回忆文字和信；随时点 <b>预览贺卡</b> 在新标签页查看效果（预览的是本机草稿）。</li>
+      <li>满意后点右上角 <b>导出 content.json</b>，会下载一个 <code>content.json</code>（照片已压缩并打包在里面，无需单独传图）。</li>
+      <li>打开 <a href="https://github.com/PendoOne/memory-tree/tree/main/public" target="_blank" rel="noopener">GitHub 仓库的 public 文件夹</a> → <b>Add file → Upload files</b> → 上传并覆盖 <code>content.json</code> → Commit changes，等约 1 分钟自动部署，线上就更新了。</li>
+    </ol>
+    <div class="muted" style="margin-top:8px">提示：照片会自动裁成 4:5 竖图并压缩，手机上拍的照片也能直接上传；回忆最多 8 个，玻璃球会沿树自动排布并编号。</div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>基础信息</h2></div>
+    <div class="grid">
+      <div class="field">
+        <label for="fName">收卡人姓名</label>
+        <input class="input" id="fName" placeholder="例如：Emma" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="fFrom">送礼人姓名</label>
+        <input class="input" id="fFrom" placeholder="例如：Alex" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="fLang">默认界面语言 <em>右上角可随时切换</em></label>
+        <select class="input" id="fLang">
+          <option value="zh">中文（默认）</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="fUnlock">定时解锁时间 <em>留空 = 不锁定</em></label>
+        <div class="row-inline">
+          <input class="input" id="fUnlock" type="datetime-local" />
+          <button type="button" class="btn btn--small" id="clearUnlock" title="清除解锁时间">清除</button>
+        </div>
+      </div>
+      <div class="field field--full">
+        <label for="fFinal">结尾专属祝福 <em>显示在结局页和分享卡片上，可用 {name}、{from}</em></label>
+        <textarea class="input" id="fFinal" rows="3" placeholder="写下想对 TA 说的结尾祝福……"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <h2>回忆玻璃球</h2>
+      <span class="card__count" id="memCount">0 / 8</span>
+    </div>
+    <p class="tip">每个玻璃球 = 一张照片 + 一个标题 + 一段话。点照片可上传 / 更换图片，也可以把图片拖进去。</p>
+    <div class="mems" id="memList"></div>
+    <button type="button" class="btn mems__add" id="addMemBtn">＋ 添加一个回忆</button>
+    <div class="mems__full" id="memFull" hidden>已添加 8 个回忆（上限）。</div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>生日信件</h2></div>
+    <div class="grid">
+      <div class="field">
+        <label for="lEyebrow">信纸顶部小标题 <em>可选</em></label>
+        <input class="input" id="lEyebrow" placeholder="例如：A letter kept beneath the tree" />
+      </div>
+      <div class="field">
+        <label for="lTitle">信件标题</label>
+        <input class="input" id="lTitle" placeholder="例如：To my dearest Emma," />
+      </div>
+      <div class="field">
+        <label for="lSalutation">开头称呼 <em>可选</em></label>
+        <input class="input" id="lSalutation" placeholder="例如：Happy birthday, my love." />
+      </div>
+      <div class="field">
+        <label for="lSignoff">落款敬语</label>
+        <input class="input" id="lSignoff" placeholder="例如：With all my love," />
+      </div>
+      <div class="field field--full">
+        <label for="lParagraphs">信件正文 <em>段落之间空一行</em></label>
+        <textarea class="input" id="lParagraphs" rows="10" placeholder="第一段……&#10;&#10;第二段……"></textarea>
+      </div>
+      <div class="field">
+        <label for="lSignature">手写签名 <em>可选，默认用送礼人姓名</em></label>
+        <input class="input" id="lSignature" placeholder="例如：Alex" />
+      </div>
+    </div>
+  </section>
+
+  <div class="statusline">
+    <span class="dot"></span>
+    <span id="draftStatus">已载入线上内容</span>
+  </div>
+
+  <div class="actions-bottom">
+    <button type="button" class="btn btn--small" data-action="save">保存草稿</button>
+    <button type="button" class="btn" data-action="preview">预览贺卡</button>
+    <button type="button" class="btn btn--primary" data-action="export">导出 content.json</button>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="filePicker" accept="image/*" hidden />
+
+<script>
+(function () {
+  "use strict";
+
+  var MAX = 8;
+  var DRAFT_KEY = "memory-tree-draft";
+  var GITHUB_PUBLIC = "https://github.com/PendoOne/memory-tree/tree/main/public";
+
+  var state = {
+    content: null,
+    draftLoaded: false,
+    fileTarget: -1,
+    saveTimer: null,
+    toastTimer: null,
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function normalize(raw) {
+    raw = raw && typeof raw === "object" ? raw : {};
+    var letter = raw.letter && typeof raw.letter === "object" ? raw.letter : {};
+    var memories = Array.isArray(raw.memories) ? raw.memories.slice(0, MAX) : [];
+    memories = memories.map(function (m) {
+      m = m && typeof m === "object" ? m : {};
+      return {
+        img: typeof m.img === "string" ? m.img : "",
+        title: typeof m.title === "string" ? m.title : "",
+        text: typeof m.text === "string" ? m.text : "",
+        accent: typeof m.accent === "string" ? m.accent : "",
+      };
+    });
+    return {
+      name: typeof raw.name === "string" ? raw.name : "",
+      from: typeof raw.from === "string" ? raw.from : "",
+      lang: raw.lang === "en" ? "en" : "zh",
+      unlockTime: typeof raw.unlockTime === "string" ? raw.unlockTime : "",
+      finalMessage: typeof raw.finalMessage === "string" ? raw.finalMessage : "",
+      letter: {
+        eyebrow: typeof letter.eyebrow === "string" ? letter.eyebrow : "",
+        title: typeof letter.title === "string" ? letter.title : "",
+        salutation: typeof letter.salutation === "string" ? letter.salutation : "",
+        paragraphs: Array.isArray(letter.paragraphs)
+          ? letter.paragraphs.filter(function (p) { return typeof p === "string"; })
+          : [],
+        signoff: typeof letter.signoff === "string" ? letter.signoff : "",
+        signature: typeof letter.signature === "string" ? letter.signature : "",
+      },
+      memories: memories,
+    };
+  }
+
+  function blankMemory() {
+    return { img: "", title: "", text: "", accent: "" };
+  }
+
+  function isoToLocalInput(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  function localInputToIso(value) {
+    if (!value) return "";
+    var d = new Date(value);
+    return isNaN(d.getTime()) ? "" : d.toISOString();
+  }
+
+  function dataUrlKB(src) {
+    if (!src || src.indexOf("data:") !== 0) return 0;
+    var comma = src.indexOf(",");
+    if (comma < 0) return 0;
+    return Math.max(1, Math.round(((src.length - comma - 1) * 0.75) / 1024));
+  }
+
+  function toast(msg) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.add("is-on");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { el.classList.remove("is-on"); }, 3200);
+  }
+
+  function setStatus(text) {
+    $("draftStatus").textContent = text;
+  }
+
+  /* ------------------------------ Render form ----------------------------- */
+
+  function fillScalars() {
+    var c = state.content;
+    $("fName").value = c.name;
+    $("fFrom").value = c.from;
+    $("fLang").value = c.lang;
+    $("fUnlock").value = isoToLocalInput(c.unlockTime);
+    $("fFinal").value = c.finalMessage;
+    $("lEyebrow").value = c.letter.eyebrow;
+    $("lTitle").value = c.letter.title;
+    $("lSalutation").value = c.letter.salutation;
+    $("lParagraphs").value = c.letter.paragraphs.join("\n\n");
+    $("lSignoff").value = c.letter.signoff;
+    $("lSignature").value = c.letter.signature;
+  }
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function renderMemories() {
+    var list = $("memList");
+    var c = state.content;
+    list.innerHTML = "";
+    c.memories.forEach(function (mem, i) {
+      var card = el("div", "mem");
+      card.dataset.index = String(i);
+
+      // photo picker
+      var photo = el("button", "mem__photo");
+      photo.type = "button";
+      photo.title = "点击上传或更换照片（也可以把图片拖到这里）";
+      photo.dataset.index = String(i);
+      if (mem.img) {
+        var img = document.createElement("img");
+        img.src = mem.img;
+        img.alt = "回忆 " + pad(i + 1) + " 照片";
+        photo.appendChild(img);
+      } else {
+        var empty = el("span");
+        empty.appendChild(el("span", "plus", "＋"));
+        empty.appendChild(document.createTextNode("点击上传照片"));
+        empty.appendChild(document.createElement("br"));
+        empty.appendChild(el("span", "", "支持 JPG / PNG / WebP"));
+        photo.appendChild(empty);
+      }
+      photo.addEventListener("click", function () {
+        state.fileTarget = i;
+        $("filePicker").value = "";
+        $("filePicker").click();
+      });
+      photo.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        photo.classList.add("is-drag");
+      });
+      photo.addEventListener("dragleave", function () { photo.classList.remove("is-drag"); });
+      photo.addEventListener("drop", function (e) {
+        e.preventDefault();
+        photo.classList.remove("is-drag");
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleImageFile(f, i);
+      });
+      card.appendChild(photo);
+
+      // fields
+      var meta = el("div", "mem__meta");
+      var bar = el("div", "mem__bar");
+      var noWrap = el("div");
+      noWrap.appendChild(el("span", "mem__no", "回忆 " + pad(i + 1)));
+      if (mem.img && mem.img.indexOf("data:") === 0) {
+        noWrap.appendChild(el("span", "mem__size", "约 " + dataUrlKB(mem.img) + " KB · 点击照片可更换"));
+      } else if (mem.img) {
+        noWrap.appendChild(el("span", "mem__size", "当前图片：" + mem.img.split("/").pop()));
+      }
+      bar.appendChild(noWrap);
+      var remove = el("button", "mem__remove", "移除");
+      remove.type = "button";
+      remove.disabled = c.memories.length <= 1;
+      remove.addEventListener("click", function () {
+        if (state.content.memories.length <= 1) return;
+        state.content.memories.splice(i, 1);
+        renderMemories();
+        scheduleSave();
+      });
+      bar.appendChild(remove);
+      meta.appendChild(bar);
+
+      var title = el("input", "input");
+      title.type = "text";
+      title.placeholder = "回忆标题（例如：那晚我们遇见的灯海）";
+      title.maxLength = 80;
+      title.value = mem.title;
+      title.setAttribute("aria-label", "回忆 " + pad(i + 1) + " 标题");
+      title.addEventListener("input", function () {
+        state.content.memories[i].title = title.value;
+        scheduleSave();
+      });
+      meta.appendChild(title);
+
+      var text = el("textarea", "input");
+      text.rows = 3;
+      text.placeholder = "写下属于这张照片的一段话……";
+      text.maxLength = 600;
+      text.value = mem.text;
+      text.setAttribute("aria-label", "回忆 " + pad(i + 1) + " 文字");
+      text.addEventListener("input", function () {
+        state.content.memories[i].text = text.value;
+        scheduleSave();
+      });
+      meta.appendChild(text);
+
+      card.appendChild(meta);
+      list.appendChild(card);
+    });
+
+    $("memCount").textContent = pad(c.memories.length) + " / " + pad(MAX);
+    $("addMemBtn").disabled = c.memories.length >= MAX;
+    $("addMemBtn").hidden = c.memories.length >= MAX;
+    $("memFull").hidden = c.memories.length < MAX;
+  }
+
+  function renderAll() {
+    fillScalars();
+    renderMemories();
+  }
+
+  /* --------------------------- Image compression -------------------------- */
+
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) {
+        reject(new Error("请选择图片文件"));
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        reject(new Error("图片太大（超过 25MB），请换一张小一点的"));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("读取图片失败")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("无法解析这张图片，请换 JPG / PNG / WebP")); };
+        img.onload = function () {
+          var MAXW = 1100;
+          var MAXH = 1375;
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          var scale = Math.min(1, MAXW / w, MAXH / h);
+          var cw = Math.max(1, Math.round(w * scale));
+          var ch = Math.max(1, Math.round(h * scale));
+          var canvas = document.createElement("canvas");
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#07130f";
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          try {
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          } catch (err) {
+            reject(new Error("图片处理失败"));
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function handleImageFile(file, index) {
+    compressImage(file)
+      .then(function (dataUrl) {
+        if (!state.content.memories[index]) return;
+        state.content.memories[index].img = dataUrl;
+        renderMemories();
+        scheduleSave();
+        toast("照片已压缩并放入回忆 " + pad(index + 1));
+      })
+      .catch(function (err) {
+        toast(err && err.message ? err.message : "图片处理失败");
+      });
+  }
+
+  /* -------------------------------- Drafts -------------------------------- */
+
+  function cleanForOutput() {
+    var c = state.content;
+    var memories = c.memories
+      .map(function (m) {
+        var out = {
+          img: (m.img || "").trim(),
+          title: (m.title || "").trim(),
+          text: (m.text || "").trim(),
+        };
+        if (m.accent) out.accent = m.accent;
+        return out;
+      })
+      .filter(function (m) { return m.img && m.title; });
+
+    return {
+      name: (c.name || "").trim(),
+      from: (c.from || "").trim(),
+      memories: memories,
+      letter: {
+        eyebrow: (c.letter.eyebrow || "").trim(),
+        title: (c.letter.title || "").trim(),
+        salutation: (c.letter.salutation || "").trim(),
+        paragraphs: c.letter.paragraphs.map(function (p) { return p.trim(); }).filter(Boolean),
+        signoff: (c.letter.signoff || "").trim(),
+        signature: (c.letter.signature || "").trim(),
+      },
+      unlockTime: (c.unlockTime || "").trim(),
+      lang: c.lang === "en" ? "en" : "zh",
+      finalMessage: (c.finalMessage || "").trim(),
+    };
+  }
+
+  function saveDraft(silent) {
+    try {
+      var out = cleanForOutput();
+      // keep incomplete items in the draft so the editor can restore them,
+      // but make sure there is at least one entry to avoid an empty array
+      var raw = JSON.parse(JSON.stringify(state.content));
+      raw.name = out.name;
+      raw.from = out.from;
+      raw.lang = out.lang;
+      raw.unlockTime = out.unlockTime;
+      raw.finalMessage = out.finalMessage;
+      raw.letter = {
+        eyebrow: state.content.letter.eyebrow.trim(),
+        title: state.content.letter.title.trim(),
+        salutation: state.content.letter.salutation.trim(),
+        paragraphs: state.content.letter.paragraphs.map(function (p) { return p.trim(); }).filter(Boolean),
+        signoff: state.content.letter.signoff.trim(),
+        signature: state.content.letter.signature.trim(),
+      };
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(raw));
+      state.draftLoaded = true;
+      var d = new Date();
+      setStatus("草稿已保存在本机 · " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + "（仅预览用，正式发布请导出 content.json）");
+      if (!silent) toast("草稿已保存在这台设备上");
+    } catch (err) {
+      if (!silent) toast("保存草稿失败：浏览器存储空间可能不足");
+    }
+  }
+
+  function scheduleSave() {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(function () { saveDraft(true); }, 600);
+  }
+
+  function validateForPreviewOrExport() {
+    var c = state.content;
+    var out = cleanForOutput();
+    if (!out.name) { toast("请先填写收卡人姓名"); $("fName").focus(); return null; }
+    if (!out.from) { toast("请先填写送礼人姓名"); $("fFrom").focus(); return null; }
+    if (!out.memories.length) {
+      toast("至少需要 1 个完整的回忆：上传照片并填写标题");
+      return null;
+    }
+    var dropped = c.memories.filter(function (m) { return !((m.img || "").trim() && (m.title || "").trim()); }).length;
+    if (dropped > 0) {
+      var ok = window.confirm("有 " + dropped + " 个回忆还没填「照片 + 标题」，会被跳过。继续吗？");
+      if (!ok) return null;
+    }
+    if (!out.letter.title) out.letter.title = "To my dearest " + out.name + ",";
+    if (!out.letter.paragraphs.length) out.letter.paragraphs = [""];
+    if (!out.letter.signoff) out.letter.signoff = "With all my love,";
+    if (!out.letter.signature) out.letter.signature = out.from;
+    return out;
+  }
+
+  function preview() {
+    var out = validateForPreviewOrExport();
+    if (!out) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(out));
+      state.draftLoaded = true;
+    } catch (err) {
+      toast("浏览器存储空间不足，无法预览");
+      return;
+    }
+    window.open("./?draft=1", "_blank");
+    toast("已在新标签页打开预览（仅本机可见）");
+  }
+
+  function exportJson() {
+    var out = validateForPreviewOrExport();
+    if (!out) return;
+    saveDraft(true);
+    var json = JSON.stringify(out, null, 2) + "\n";
+    var blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "content.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast("已导出 content.json（" + Math.round(blob.size / 1024) + " KB）。请上传到 GitHub 仓库的 public 文件夹。");
+  }
+
+  function newBlank() {
+    var ok = window.confirm("清空当前编辑内容，从空白贺卡开始？（不会影响线上内容）");
+    if (!ok) return;
+    state.content = normalize({
+      name: "", from: "", lang: "zh", unlockTime: "", finalMessage: "",
+      memories: [blankMemory(), blankMemory(), blankMemory(), blankMemory()],
+      letter: { paragraphs: [] },
+    });
+    state.draftLoaded = false;
+    renderAll();
+    saveDraft(true);
+    setStatus("已新建空白贺卡（保存在本机草稿，正式发布请导出 content.json）");
+    toast("已新建空白贺卡，可以开始填写了");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function loadLive(confirmFirst) {
+    if (confirmFirst) {
+      var ok = window.confirm("放弃本机草稿，重新载入线上的 content.json？");
+      if (!ok) return;
+    }
+    fetch("./content.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no file"); return r.json(); })
+      .then(function (data) {
+        state.content = normalize(data);
+        if (!state.content.memories.length) state.content.memories.push(blankMemory());
+        state.draftLoaded = false;
+        try { window.localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+        renderAll();
+        setStatus("已载入线上内容 content.json");
+        if (confirmFirst) toast("已重新载入线上内容");
+      })
+      .catch(function () {
+        toast("读取线上 content.json 失败，请检查网络后重试");
+      });
+  }
+
+  /* ------------------------------ Bind events ----------------------------- */
+
+  function bindScalars() {
+    function bind(id, apply) {
+      var node = $(id);
+      node.addEventListener("input", function () {
+        apply(node.value);
+        scheduleSave();
+      });
+    }
+    bind("fName", function (v) { state.content.name = v; });
+    bind("fFrom", function (v) { state.content.from = v; });
+    bind("fFinal", function (v) { state.content.finalMessage = v; });
+    bind("lEyebrow", function (v) { state.content.letter.eyebrow = v; });
+    bind("lTitle", function (v) { state.content.letter.title = v; });
+    bind("lSalutation", function (v) { state.content.letter.salutation = v; });
+    bind("lSignoff", function (v) { state.content.letter.signoff = v; });
+    bind("lSignature", function (v) { state.content.letter.signature = v; });
+    bind("lParagraphs", function (v) {
+      state.content.letter.paragraphs = v.split(/\n\s*\n/).map(function (p) { return p.replace(/^\s+|\s+$/g, ""); }).filter(Boolean);
+    });
+    $("fLang").addEventListener("change", function () {
+      state.content.lang = $("fLang").value === "en" ? "en" : "zh";
+      scheduleSave();
+    });
+    $("fUnlock").addEventListener("change", function () {
+      state.content.unlockTime = localInputToIso($("fUnlock").value);
+      scheduleSave();
+    });
+    $("clearUnlock").addEventListener("click", function () {
+      state.content.unlockTime = "";
+      $("fUnlock").value = "";
+      scheduleSave();
+      toast("已清除解锁时间，贺卡将不锁定");
+    });
+
+    $("filePicker").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      var idx = state.fileTarget;
+      if (f && idx >= 0) handleImageFile(f, idx);
+    });
+
+    $("addMemBtn").addEventListener("click", function () {
+      if (state.content.memories.length >= MAX) return;
+      state.content.memories.push(blankMemory());
+      renderMemories();
+      scheduleSave();
+      var list = $("memList");
+      var last = list.lastElementChild;
+      if (last && last.scrollIntoView) last.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+
+    $("saveDraftBtn").addEventListener("click", function () { saveDraft(false); });
+    $("previewBtn").addEventListener("click", preview);
+    $("exportBtn").addEventListener("click", exportJson);
+    $("loadLiveBtn").addEventListener("click", function () { loadLive(true); });
+    $("newBlankBtn").addEventListener("click", newBlank);
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-action]"), function (btn) {
+      btn.addEventListener("click", function () {
+        var action = btn.getAttribute("data-action");
+        if (action === "save") saveDraft(false);
+        if (action === "preview") preview();
+        if (action === "export") exportJson();
+      });
+    });
+  }
+
+  function boot() {
+    bindScalars();
+    var draft = null;
+    try {
+      var raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) draft = JSON.parse(raw);
+    } catch (e) { draft = null; }
+
+    if (draft) {
+      state.content = normalize(draft);
+      if (!state.content.memories.length) state.content.memories.push(blankMemory());
+      state.draftLoaded = true;
+      renderAll();
+      setStatus("已载入本机草稿（正式发布请导出 content.json 并上传）");
+      return;
+    }
+
+    fetch("./content.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no file"); return r.json(); })
+      .then(function (data) {
+        state.content = normalize(data);
+        if (!state.content.memories.length) state.content.memories.push(blankMemory());
+        renderAll();
+        setStatus("已载入线上内容 content.json");
+      })
+      .catch(function () {
+        state.content = normalize({
+          name: "", from: "", lang: "zh", unlockTime: "", finalMessage: "",
+          memories: [blankMemory()],
+          letter: { paragraphs: [] },
+        });
+        state.content.memories = [blankMemory(), blankMemory(), blankMemory(), blankMemory()];
+        renderAll();
+        setStatus("未找到线上 content.json，已从空白模板开始");
+      });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>

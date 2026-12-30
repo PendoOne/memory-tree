@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Billboard, Html, MeshTransmissionMaterial, useTexture } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import * as THREE from "three";
 
@@ -134,9 +134,19 @@ function Ornament({
   const c = COPY[lang];
   const num = String(index + 1).padStart(2, "0");
 
-  // Keep labels clear of the bauble: beside it on desktop, a small badge on phones.
-  const labelX = mobile ? side * (radius + 0.42) : side * (radius + 1.95);
-  const labelY = -radius - 0.46;
+  // Narrow / portrait desktops (tablets, split screens) do not have room for the
+  // full-width beside-the-bauble labels: pull them closer and use the compact
+  // pill style so the first ornament's title never runs off the left edge.
+  const { width: viewW, height: viewH } = useThree((state) => state.size);
+  const compact =
+    !mobile && viewW > 820 && (viewW < 1180 || viewW / Math.max(viewH, 1) < 1.12);
+
+  // Keep labels clear of the bauble: beside it on wide desktops, closer beside
+  // it on narrow desktops, and a small numbered badge on phones.
+  const labelX = mobile
+    ? side * (radius + 0.42)
+    : side * (radius + (compact ? 0.86 : 1.95));
+  const labelY = compact ? -radius - 0.1 : -radius - 0.46;
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -309,6 +319,7 @@ function Ornament({
             "ornament-label",
             visited ? "is-visited" : "",
             hovered ? "is-hovered" : "",
+            compact ? "is-compact" : "",
             side < 0 ? "is-left" : "is-right",
           ]
             .filter(Boolean)
