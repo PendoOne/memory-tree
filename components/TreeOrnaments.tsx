@@ -1,20 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Billboard, Html, MeshTransmissionMaterial } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Billboard, Html, MeshTransmissionMaterial, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import gsap from "gsap";
 import * as THREE from "three";
 
-import { content } from "@/lib/content";
+import { memories, type Language, type MemoryItem } from "@/lib/content";
+import { COPY, fmt } from "@/lib/i18n";
 import { makeGlowTexture } from "@/lib/textures";
-import { onTreeSurface } from "@/lib/tree";
+import { onTreeSurface, TREE } from "@/lib/tree";
 
 type TreeOrnamentsProps = {
+  lang: Language;
   visited: number[];
   interactive: boolean;
   onSelect: (index: number) => void;
   mobile?: boolean;
+  lowQuality?: boolean;
 };
 
 type OrnamentSpec = {
@@ -24,33 +27,36 @@ type OrnamentSpec = {
   offset: number;
 };
 
-// Laid out in a gentle zig-zag so each one catches the light on its own.
-const SPECS: OrnamentSpec[] = [
-  { angle: -0.64, y: 0.15, radius: 0.32, offset: 0.24 },
-  { angle: 0.58, y: 0.9, radius: 0.28, offset: 0.25 },
-  { angle: -0.3, y: 2.05, radius: 0.29, offset: 0.25 },
-  { angle: 0.44, y: 2.9, radius: 0.25, offset: 0.24 },
-];
-
-// The top-right bauble's label sits beside it so it never covers the one below.
-const LABEL_OFFSETS: Array<[number, number, number]> = [
-  [0, 0, 0],
-  [0, 0, 0],
-  [0, 0, 0],
-  [1.0, 0.05, 0.2],
-];
+/**
+ * Ornaments climb the tree along a gentle helix on the camera-facing side:
+ * bottom-left → top-right, one bauble per configured memory (max 8).
+ */
+function buildSpecs(total: number): OrnamentSpec[] {
+  if (total <= 0) return [];
+  return Array.from({ length: total }, (_, i) => {
+    const t = total === 1 ? 0.5 : i / (total - 1);
+    return {
+      angle: THREE.MathUtils.lerp(-0.62, 0.62, t) + Math.sin(i * 2.1) * 0.07,
+      y: THREE.MathUtils.lerp(TREE.baseY + 0.95, TREE.topY - 1.5, t),
+      radius: THREE.MathUtils.lerp(0.31, 0.235, t),
+      offset: 0.24,
+    };
+  });
+}
 
 const GOLD = "#D6AE61";
 const GOLD_BRIGHT = "#F2D28E";
 
 export default function TreeOrnaments({
+  lang,
   visited,
   interactive,
   onSelect,
   mobile = false,
+  lowQuality = false,
 }: TreeOrnamentsProps) {
-  const photos = content.photos.slice(0, SPECS.length);
   const glowTexture = useMemo(() => makeGlowTexture(), []);
+  const specs = useMemo(() => buildSpecs(memories.length), []);
 
   useEffect(() => {
     return () => {
@@ -61,23 +67,26 @@ export default function TreeOrnaments({
 
   return (
     <group>
-      {photos.map((photo, index) => {
-        const spec = SPECS[index];
+      {memories.map((memory, index) => {
+        const spec = specs[index];
+        if (!spec) return null;
         const position = onTreeSurface(spec.angle, spec.y, spec.offset);
         return (
           <Ornament
-            key={photo.id}
+            key={`${memory.title}-${index}`}
             index={index}
+            total={memories.length}
+            memory={memory}
+            lang={lang}
             position={position}
             radius={spec.radius}
-            accent={photo.accent}
-            title={photo.title}
+            side={spec.angle >= 0 ? 1 : -1}
             visited={visited.includes(index)}
             interactive={interactive}
             onSelect={onSelect}
             glowTexture={glowTexture}
             mobile={mobile}
-            labelOffset={LABEL_OFFSETS[index]}
+            lowQuality={lowQuality}
           />
         );
       })}
@@ -87,38 +96,47 @@ export default function TreeOrnaments({
 
 type OrnamentProps = {
   index: number;
+  total: number;
+  memory: MemoryItem;
+  lang: Language;
   position: [number, number, number];
   radius: number;
-  accent: string;
-  title: string;
+  side: number;
   visited: boolean;
   interactive: boolean;
   onSelect: (index: number) => void;
   glowTexture: THREE.Texture;
   mobile: boolean;
-  labelOffset: [number, number, number];
+  lowQuality: boolean;
 };
 
 function Ornament({
   index,
+  total,
+  memory,
+  lang,
   position,
   radius,
-  accent,
-  title,
+  side,
   visited,
   interactive,
   onSelect,
   glowTexture,
   mobile,
-  labelOffset,
+  lowQuality,
 }: OrnamentProps) {
   const bodyRef = useRef<THREE.Group>(null);
   const haloMat = useRef<THREE.MeshBasicMaterial>(null);
   const glowMat = useRef<THREE.MeshBasicMaterial>(null);
   const glowRef = useRef<THREE.Mesh>(null);
-  const emberMat = useRef<THREE.MeshStandardMaterial>(null);
   const [hovered, setHovered] = useState(false);
   const phase = index * 1.73 + 0.4;
+  const c = COPY[lang];
+  const num = String(index + 1).padStart(2, "0");
+
+  // Keep labels clear of the bauble: beside it on desktop, a small badge on phones.
+  const labelX = mobile ? side * (radius + 0.42) : side * (radius + 1.95);
+  const labelY = -radius - 0.46;
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -139,7 +157,6 @@ function Ornament({
     if (body) {
       body.position.y = Math.sin(t * 0.72 + phase) * 0.045;
       body.rotation.z = Math.sin(t * 0.5 + phase) * 0.055;
-      body.rotation.y = Math.sin(t * 0.36 + phase * 0.7) * 0.16;
     }
     const targetHalo = (hovered || visited ? 0.7 : 0.26) + Math.sin(t * 1.6 + phase) * 0.07;
     if (haloMat.current) {
@@ -152,15 +169,12 @@ function Ornament({
     if (glowMat.current) {
       glowMat.current.opacity = THREE.MathUtils.lerp(
         glowMat.current.opacity,
-        hovered ? 0.5 : visited ? 0.22 : 0.13,
+        hovered ? 0.5 : visited ? 0.24 : 0.13,
         0.07,
       );
       const s = 1 + Math.sin(t * 1.3 + phase) * 0.04;
       glowMat.current.color.lerp(new THREE.Color(hovered ? GOLD_BRIGHT : GOLD), 0.05);
       glowRef.current?.scale.setScalar(s);
-    }
-    if (emberMat.current) {
-      emberMat.current.emissiveIntensity = 1.2 + Math.sin(t * 2.1 + phase) * 0.35;
     }
   });
 
@@ -185,6 +199,11 @@ function Ornament({
   return (
     <group position={position}>
       <group ref={bodyRef}>
+        {/* the memory photo floating inside the glass */}
+        <Suspense fallback={null}>
+          <OrnamentPhoto src={memory.img} radius={radius} accent={memory.accent ?? GOLD} />
+        </Suspense>
+
         {/* glass bauble */}
         <mesh renderOrder={1}>
           <sphereGeometry args={[radius, mobile ? 32 : 48, mobile ? 24 : 36]} />
@@ -202,30 +221,15 @@ function Ornament({
             attenuationColor="#3f7058"
             attenuationDistance={1.5}
             envMapIntensity={0.4}
-            samples={mobile ? 2 : 5}
-            resolution={mobile ? 128 : 256}
-            backside={!mobile}
+            samples={lowQuality ? 2 : 5}
+            resolution={lowQuality ? 128 : 256}
+            backside={!lowQuality}
           />
         </mesh>
 
-        {/* the memory ember drifting inside */}
-        <mesh position={[0, -radius * 0.08, 0]}>
-          <icosahedronGeometry args={[radius * 0.18, 1]} />
-          <meshStandardMaterial
-            ref={emberMat}
-            color={accent}
-            emissive={accent}
-            emissiveIntensity={1.4}
-            roughness={0.4}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh position={[radius * 0.16, radius * 0.2, radius * 0.1]}>
-          <sphereGeometry args={[radius * 0.035, 8, 8]} />
-          <meshBasicMaterial color={GOLD_BRIGHT} toneMapped={false} />
-        </mesh>
-        <mesh position={[-radius * 0.14, radius * 0.3, -radius * 0.06]}>
-          <sphereGeometry args={[radius * 0.028, 8, 8]} />
+        {/* tiny warm glints on the glass */}
+        <mesh position={[radius * 0.3, radius * 0.5, radius * 0.62]}>
+          <sphereGeometry args={[radius * 0.03, 8, 8]} />
           <meshBasicMaterial color="#FFE9BE" toneMapped={false} />
         </mesh>
 
@@ -280,7 +284,7 @@ function Ornament({
 
         {/* the light that warms the glass from behind */}
         <pointLight
-          color={GOLD}
+          color={memory.accent ?? GOLD}
           intensity={hovered ? 3 : 0.9}
           distance={2.2}
           decay={2}
@@ -288,18 +292,14 @@ function Ornament({
       </group>
 
       {/* generous invisible hit area for fingers */}
-      <mesh
-        onClick={select}
-        onPointerOver={enter}
-        onPointerOut={leave}
-      >
+      <mesh onClick={select} onPointerOver={enter} onPointerOut={leave}>
         <sphereGeometry args={[radius + 0.24, 20, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
       <Html
         center
-        position={[labelOffset[0], -radius - 0.5 + labelOffset[1], labelOffset[2]]}
+        position={[labelX, labelY, 0.2]}
         zIndexRange={[18, 0]}
         style={{ pointerEvents: "none" }}
       >
@@ -309,10 +309,11 @@ function Ornament({
             "ornament-label",
             visited ? "is-visited" : "",
             hovered ? "is-hovered" : "",
+            side < 0 ? "is-left" : "is-right",
           ]
             .filter(Boolean)
             .join(" ")}
-          aria-label={`Open memory ${index + 1}: ${title}`}
+          aria-label={fmt(c.ornament.aria, { n: index + 1, title: memory.title })}
           disabled={!interactive}
           onClick={(event) => {
             event.stopPropagation();
@@ -323,13 +324,47 @@ function Ornament({
           }}
           onPointerLeave={() => setHovered(false)}
         >
-          <span className="ornament-label__num">0{index + 1}</span>
-          <span className="ornament-label__text">{title}</span>
+          <span className="ornament-label__num">{num}</span>
+          <span className="ornament-label__text">{memory.title}</span>
           <span className="ornament-label__mark" aria-hidden="true">
             {visited ? "✦" : "＋"}
           </span>
         </button>
       </Html>
     </group>
+  );
+}
+
+/** A small, warm-lit photograph framed in gold, seen through the glass. */
+function OrnamentPhoto({
+  src,
+  radius,
+  accent,
+}: {
+  src: string;
+  radius: number;
+  accent: string;
+}) {
+  const texture = useTexture(src);
+
+  useEffect(() => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+  }, [texture]);
+
+  const r = radius * 0.62;
+
+  return (
+    <Billboard follow lockX={false} lockY={false} lockZ={false}>
+      <mesh renderOrder={2}>
+        <circleGeometry args={[r, 40]} />
+        <meshBasicMaterial map={texture} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh renderOrder={2} position={[0, 0, -0.002]}>
+        <ringGeometry args={[r, r * 1.1, 44]} />
+        <meshBasicMaterial color={accent} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+    </Billboard>
   );
 }

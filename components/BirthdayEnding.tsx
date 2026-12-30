@@ -3,9 +3,11 @@
 import { motion } from "framer-motion";
 
 import { ReplayIcon, ShareIcon } from "@/components/icons";
-import { content, fillTemplate } from "@/lib/content";
+import { CONFIG, getFinalMessage, type Language } from "@/lib/content";
+import { COPY, fmt } from "@/lib/i18n";
 
 type BirthdayEndingProps = {
+  lang: Language;
   shared: boolean;
   onShare: () => void;
   onReplay: () => void;
@@ -23,17 +25,21 @@ const SPARKS = [
 ];
 
 export default function BirthdayEnding({
+  lang,
   shared,
   onShare,
   onReplay,
 }: BirthdayEndingProps) {
-  const ending = content.ending;
-  const greeting = fillTemplate(ending.greeting);
-  const commaIndex = greeting.indexOf(",");
-  const greetingFirst = commaIndex >= 0 ? `${greeting.slice(0, commaIndex)},` : greeting;
-  const greetingSecond = commaIndex >= 0 ? greeting.slice(commaIndex + 1).trim() : "";
-  const message = fillTemplate(ending.message);
-  const signoff = fillTemplate(ending.signoff);
+  const c = COPY[lang];
+  const greeting = fmt(c.ending.greeting, { name: CONFIG.name });
+  const commaMatch = greeting.match(/[,，]/);
+  const commaIndex = commaMatch ? commaMatch.index ?? -1 : -1;
+  const greetingFirst =
+    commaIndex >= 0 ? greeting.slice(0, commaIndex + 1) : greeting;
+  const greetingSecond =
+    commaIndex >= 0 ? greeting.slice(commaIndex + 1).trim() : "";
+  const message = getFinalMessage();
+  const signoff = fmt(c.ending.signoff, { from: CONFIG.from });
 
   const container = {
     hidden: {},
@@ -51,7 +57,7 @@ export default function BirthdayEnding({
   return (
     <motion.section
       className="ending"
-      aria-label="Birthday ending"
+      aria-label={c.ending.aria}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 1.1, ease: "easeOut" }}
@@ -83,7 +89,7 @@ export default function BirthdayEnding({
       >
         <motion.p className="ending__eyebrow" variants={item}>
           <span className="ending__eyebrow-line" aria-hidden="true" />
-          {ending.eyebrow}
+          {c.ending.eyebrow}
           <span className="ending__eyebrow-line" aria-hidden="true" />
         </motion.p>
 
@@ -107,19 +113,23 @@ export default function BirthdayEnding({
         </motion.p>
 
         <motion.div className="ending__actions" variants={item}>
-          <button type="button" className="ending__button ending__button--primary" onClick={onShare}>
+          <button
+            type="button"
+            className="ending__button ending__button--primary"
+            onClick={onShare}
+          >
             <ShareIcon width={16} height={16} />
-            <span>{shared ? "Saved to your device" : "Share this wish"}</span>
+            <span>{shared ? c.ending.saved : c.ending.share}</span>
           </button>
-          <button type="button" className="ending__button ending__button--ghost" onClick={onReplay}>
+          <button
+            type="button"
+            className="ending__button ending__button--ghost"
+            onClick={onReplay}
+          >
             <ReplayIcon width={16} height={16} />
-            <span>Replay the magic</span>
+            <span>{c.ending.replay}</span>
           </button>
         </motion.div>
-
-        <motion.p className="ending__foot" variants={item}>
-          Memory Tree <span aria-hidden="true">·</span> a little magic, made only for you
-        </motion.p>
       </motion.div>
     </motion.section>
   );

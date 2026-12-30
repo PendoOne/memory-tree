@@ -11,22 +11,22 @@ import "@fontsource/manrope/600.css";
 import "@fontsource/italianno/400.css";
 import "./globals.css";
 
-import { content } from "@/lib/content";
+import { CONFIG, memories, site } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: `${content.site.title} — a birthday wish for ${content.recipient.name}`,
-  description: content.site.description,
-  applicationName: content.site.title,
-  authors: [{ name: content.sender.name }],
+  title: `${site.title} — a birthday wish for ${CONFIG.name}`,
+  description: site.description,
+  applicationName: site.title,
+  authors: [{ name: CONFIG.from }],
   openGraph: {
-    title: `${content.site.title} — for ${content.recipient.name}`,
-    description: content.site.description,
+    title: `${site.title} — for ${CONFIG.name}`,
+    description: site.description,
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${content.site.title} — for ${content.recipient.name}`,
-    description: content.site.description,
+    title: `${site.title} — for ${CONFIG.name}`,
+    description: site.description,
   },
   robots: {
     index: false,
@@ -50,8 +50,8 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        {content.photos.map((photo) => (
-          <link key={photo.id} rel="preload" as="image" href={photo.src} />
+        {memories.map((memory, index) => (
+          <link key={index} rel="preload" as="image" href={memory.img} />
         ))}
       </head>
       <body>{children}</body>

@@ -2,20 +2,25 @@
 
 import { motion } from "framer-motion";
 
-import { content } from "@/lib/content";
+import type { Language } from "@/lib/content";
+import { COPY, fmt } from "@/lib/i18n";
 
 type IntroOverlayProps = {
+  lang: Language;
   onBegin: () => void;
-  title?: string;
 };
 
-export default function IntroOverlay({ onBegin }: IntroOverlayProps) {
+export default function IntroOverlay({ lang, onBegin }: IntroOverlayProps) {
+  const c = COPY[lang];
+  const line = c.intro.line;
+  const cta = c.intro.cta;
+
   return (
     <motion.div
       className="intro-overlay"
       role="button"
       tabIndex={0}
-      aria-label={`${content.intro.line} ${content.intro.cta}`}
+      aria-label={c.intro.ariaLine}
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 1.15, ease: "easeInOut" } }}
       onClick={onBegin}
@@ -36,11 +41,11 @@ export default function IntroOverlay({ onBegin }: IntroOverlayProps) {
       >
         <p className="intro-eyebrow">
           <span className="intro-eyebrow__line" aria-hidden="true" />
-          {content.intro.eyebrow}
+          {c.intro.eyebrow}
           <span className="intro-eyebrow__line" aria-hidden="true" />
         </p>
 
-        <h1 className="intro-title" aria-label={content.intro.title}>
+        <h1 className="intro-title" aria-label="Memory Tree">
           <span className="intro-title__first">Memory</span>
           <span className="intro-title__second">Tree</span>
         </h1>
@@ -51,7 +56,7 @@ export default function IntroOverlay({ onBegin }: IntroOverlayProps) {
           <span />
         </div>
 
-        <p className="intro-line">{content.intro.line}</p>
+        <p className="intro-line">{line}</p>
 
         <button
           type="button"
@@ -63,18 +68,18 @@ export default function IntroOverlay({ onBegin }: IntroOverlayProps) {
         >
           <span className="begin-button__ring" aria-hidden="true" />
           <span className="begin-button__dot" aria-hidden="true" />
-          <span>{content.intro.cta}</span>
+          <span>{cta}</span>
         </button>
 
         <p className="intro-hint">
-          <span aria-hidden="true">✧</span> Best experienced with sound on
+          <span aria-hidden="true">✧</span> {c.intro.hint}
         </p>
       </motion.div>
 
       <div className="intro-footer" aria-hidden="true">
-        <span>An interactive birthday keepsake</span>
+        <span>{c.intro.footerLeft}</span>
         <span className="intro-footer__dot">·</span>
-        <span>Made to be kept</span>
+        <span>{c.intro.footerRight}</span>
       </div>
     </motion.div>
   );

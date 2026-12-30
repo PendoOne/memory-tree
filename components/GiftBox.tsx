@@ -9,11 +9,21 @@ import * as THREE from "three";
 import { makeGlowTexture } from "@/lib/textures";
 import { TREE } from "@/lib/tree";
 
+type GiftLabels = {
+  open: string;
+  locked: string;
+  ariaOpen: string;
+  ariaLocked: string;
+};
+
 type GiftBoxProps = {
   interactive: boolean;
+  locked: boolean;
   letterOpen: boolean;
   resetKey: number;
+  labels: GiftLabels;
   onOpen: () => void;
+  onLocked: () => void;
 };
 
 const GOLD = "#D6AE61";
@@ -21,17 +31,23 @@ const GOLD_BRIGHT = "#F2D28E";
 
 export default function GiftBox({
   interactive,
+  locked,
   letterOpen,
   resetKey,
+  labels,
   onOpen,
+  onLocked,
 }: GiftBoxProps) {
   return (
     <>
       <MainGift
         interactive={interactive}
+        locked={locked}
         letterOpen={letterOpen}
         resetKey={resetKey}
+        labels={labels}
         onOpen={onOpen}
+        onLocked={onLocked}
       />
       <MiniGift
         position={[-2.35, TREE.floorY, 1.62]}
@@ -63,12 +79,23 @@ export default function GiftBox({
 
 type MainGiftProps = {
   interactive: boolean;
+  locked: boolean;
   letterOpen: boolean;
   resetKey: number;
+  labels: GiftLabels;
   onOpen: () => void;
+  onLocked: () => void;
 };
 
-function MainGift({ interactive, letterOpen, resetKey, onOpen }: MainGiftProps) {
+function MainGift({
+  interactive,
+  locked,
+  letterOpen,
+  resetKey,
+  labels,
+  onOpen,
+  onLocked,
+}: MainGiftProps) {
   const rootRef = useRef<THREE.Group>(null);
   const lidRef = useRef<THREE.Group>(null);
   const envelopeRef = useRef<THREE.Group>(null);
@@ -135,7 +162,12 @@ function MainGift({ interactive, letterOpen, resetKey, onOpen }: MainGiftProps) 
   }, [resetKey]);
 
   const openBox = () => {
-    if (!interactive || openedRef.current || openingRef.current) return;
+    if (!interactive) return;
+    if (locked) {
+      onLocked();
+      return;
+    }
+    if (openedRef.current || openingRef.current) return;
     const lid = lidRef.current;
     const envelope = envelopeRef.current;
     if (!lid || !envelope) return;
@@ -257,7 +289,7 @@ function MainGift({ interactive, letterOpen, resetKey, onOpen }: MainGiftProps) 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     if (ringMat.current && ringRef.current) {
-      const active = interactive && !openedRef.current;
+      const active = interactive && !locked && !openedRef.current;
       const target = active ? 0.32 + Math.sin(t * 2.1) * 0.16 : 0;
       ringMat.current.opacity = THREE.MathUtils.lerp(ringMat.current.opacity, target, 0.08);
       const s = 1 + Math.sin(t * 1.4) * 0.035;
@@ -271,7 +303,7 @@ function MainGift({ interactive, letterOpen, resetKey, onOpen }: MainGiftProps) 
   };
   const handleOver = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    if (!interactive || openedRef.current) return;
+    if (!interactive || locked || openedRef.current) return;
     setHovered(true);
     document.body.style.cursor = "pointer";
   };
@@ -468,23 +500,33 @@ function MainGift({ interactive, letterOpen, resetKey, onOpen }: MainGiftProps) 
       >
         <button
           type="button"
-          className={`gift-label ${hovered ? "is-hovered" : ""}`}
+          className={[
+            "gift-label",
+            hovered && !locked ? "is-hovered" : "",
+            locked ? "is-locked" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={{ opacity: interactive ? 1 : 0, pointerEvents: interactive ? "auto" : "none" }}
           disabled={!interactive}
           onClick={(event) => {
             event.stopPropagation();
+            if (locked) {
+              onLocked();
+              return;
+            }
             openBox();
           }}
           onPointerEnter={() => {
-            if (interactive) setHovered(true);
+            if (interactive && !locked) setHovered(true);
           }}
           onPointerLeave={() => setHovered(false)}
-          aria-label="Open your birthday gift"
+          aria-label={locked ? labels.ariaLocked : labels.ariaOpen}
         >
           <span className="gift-label__icon" aria-hidden="true">
-            ✦
+            {locked ? "✦" : "✦"}
           </span>
-          <span>Open your gift</span>
+          <span>{locked ? labels.locked : labels.open}</span>
         </button>
       </Html>
     </group>

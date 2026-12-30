@@ -11,9 +11,13 @@ import { TREE } from "@/lib/tree";
 
 type GoldenStarProps = {
   interactive: boolean;
+  locked: boolean;
   lit: boolean;
   resetKey: number;
+  label: string;
+  ariaLabel: string;
   onLight: () => void;
+  onLocked: () => void;
 };
 
 const STAR_Y = TREE.topY + 0.38;
@@ -22,9 +26,13 @@ const GOLD_BRIGHT = "#F2D28E";
 
 export default function GoldenStar({
   interactive,
+  locked,
   lit,
   resetKey,
+  label,
+  ariaLabel,
   onLight,
+  onLocked,
 }: GoldenStarProps) {
   const groupRef = useRef<THREE.Group>(null);
   const starRef = useRef<THREE.Mesh>(null);
@@ -161,11 +169,15 @@ export default function GoldenStar({
     event?.stopPropagation();
     if (!interactive || lit) return;
     document.body.style.cursor = "";
+    if (locked) {
+      onLocked();
+      return;
+    }
     onLight();
   };
   const handleOver = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    if (!interactive || lit) return;
+    if (!interactive || lit || locked) return;
     setHovered(true);
     document.body.style.cursor = "pointer";
   };
@@ -258,7 +270,13 @@ export default function GoldenStar({
       >
         <button
           type="button"
-          className={`star-label ${hovered ? "is-hovered" : ""}`}
+          className={[
+            "star-label",
+            hovered && !locked ? "is-hovered" : "",
+            locked ? "is-locked" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={{
             opacity: interactive && !lit ? 1 : 0,
             pointerEvents: interactive && !lit ? "auto" : "none",
@@ -269,15 +287,15 @@ export default function GoldenStar({
             handleClick();
           }}
           onPointerEnter={() => {
-            if (interactive && !lit) setHovered(true);
+            if (interactive && !lit && !locked) setHovered(true);
           }}
           onPointerLeave={() => setHovered(false)}
-          aria-label="Light the star on top of the tree"
+          aria-label={ariaLabel}
         >
           <span className="star-label__spark" aria-hidden="true">
-            ✧
+            {locked ? "✧" : "✦"}
           </span>
-          Light the star
+          {label}
         </button>
       </Html>
     </group>

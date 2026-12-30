@@ -1,15 +1,27 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import BirthdayEnding from "@/components/BirthdayEnding";
 import Hud from "@/components/Hud";
 import IntroOverlay from "@/components/IntroOverlay";
 import LetterModal from "@/components/LetterModal";
+import LockScreen from "@/components/LockScreen";
 import PhotoViewer from "@/components/PhotoViewer";
-import { content, fillTemplate, photoCount } from "@/lib/content";
+import WishModal from "@/components/WishModal";
+import {
+  CONFIG,
+  defaultLang,
+  fillTemplate,
+  getFinalMessage,
+  getLetter,
+  memories,
+  photoCount,
+  type Language,
+} from "@/lib/content";
+import { COPY, fmt } from "@/lib/i18n";
 import { buildWishCard, downloadBlob } from "@/lib/shareCard";
 import type { ModalState, Stage } from "@/lib/types";
 import { useAmbientAudio } from "@/lib/useAmbientAudio";
@@ -44,11 +56,23 @@ function supportsWebGL() {
   }
 }
 
+/** Resolve CONFIG.unlockTime → timestamp, or null when there is no lock. */
+function resolveUnlockTime(): number | null {
+  const raw = (CONFIG.unlockTime || "").trim();
+  if (!raw) return null;
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts)) return null;
+  return ts > Date.now() ? ts : null;
+}
+
 export default function BirthdayExperience() {
   const [stage, setStage] = useState<Stage>("intro");
+  const [lang, setLang] = useState<Language>(defaultLang);
   const [modal, setModal] = useState<ModalState>(null);
   const [visited, setVisited] = useState<number[]>([]);
   const [letterRead, setLetterRead] = useState(false);
+  const [wishDone, setWishDone] = useState(false);
+  const [wishText, setWishText] = useState("");
   const [starLit, setStarLit] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [burstKey, setBurstKey] = useState(0);
@@ -56,17 +80,27 @@ export default function BirthdayExperience() {
   const [shared, setShared] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [webgl, setWebgl] = useState<boolean | null>(null);
+  /** undefined = still resolving the unlock schedule on the client */
+  const [lockAt, setLockAt] = useState<number | null | undefined>(undefined);
+  const [hint, setHint] = useState<{ id: number; text: string } | null>(null);
+  const [flying, setFlying] = useState<{ id: number; text: string } | null>(null);
 
   const stageRef = useRef<Stage>("intro");
   const starLitRef = useRef(false);
+  const wishDoneRef = useRef(false);
   const timers = useRef<number[]>([]);
+  const hintTimer = useRef<number | null>(null);
+  const shareBusyRef = useRef(false);
   const { start: startAudio, stop: stopAudio, chime } = useAmbientAudio();
 
   const mobile = useMediaQuery("(max-width: 820px)");
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const c = COPY[lang];
+  const letter = getLetter();
 
   useEffect(() => {
     setWebgl(supportsWebGL());
+    setLockAt(resolveUnlockTime());
   }, []);
 
   const clearTimers = useCallback(() => {
@@ -84,8 +118,17 @@ export default function BirthdayExperience() {
   }, []);
 
   useEffect(() => {
-    return () => clearTimers();
+    return () => {
+      clearTimers();
+      if (hintTimer.current) window.clearTimeout(hintTimer.current);
+    };
   }, [clearTimers]);
+
+  const showHint = useCallback((text: string) => {
+    setHint({ id: Date.now(), text });
+    if (hintTimer.current) window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHint(null), 2800);
+  }, []);
 
   /* ------------------------------ Stage flow ------------------------------ */
 
@@ -93,6 +136,7 @@ export default function BirthdayExperience() {
     if (stageRef.current !== "intro") return;
     stageRef.current = "awakening";
     setStage("awakening");
+    // Background music only starts after this explicit user gesture.
     if (soundOn) startAudio();
     addTimer(
       () => {
@@ -117,38 +161,47 @@ export default function BirthdayExperience() {
     });
   }, [chime, startAudio, stopAudio]);
 
+  const toggleLang = useCallback(() => {
+    setLang((prev) => (prev === "zh" ? "en" : "zh"));
+  }, []);
+
   const replay = useCallback(() => {
     clearTimers();
     stageRef.current = "intro";
     starLitRef.current = false;
+    wishDoneRef.current = false;
     setStage("intro");
     setModal(null);
     setVisited([]);
     setLetterRead(false);
+    setWishDone(false);
+    setWishText("");
     setStarLit(false);
     setShared(false);
+    setHint(null);
+    setFlying(null);
     setResetKey((key) => key + 1);
     chime([392, 587.33], 0.03);
   }, [chime, clearTimers]);
 
   /* ------------------------------ Memories ------------------------------- */
 
-  const selectPhoto = useCallback(
+  const openPhoto = useCallback(
     (index: number) => {
+      if (stageRef.current !== "exploring" || starLitRef.current) return;
       if (index < 0 || index >= photoCount) return;
-      setVisited((prev) => (prev.includes(index) ? prev : [...prev, index]));
       setModal({ type: "photo", index });
-      chime([783.99, 1046.5], 0.032);
+      chime([659.25, 880], 0.035);
     },
     [chime],
   );
 
-  const openPhoto = useCallback(
+  const selectPhoto = useCallback(
     (index: number) => {
-      if (stageRef.current !== "exploring" || starLitRef.current) return;
-      selectPhoto(index);
+      if (index < 0 || index >= photoCount) return;
+      setModal({ type: "photo", index });
     },
-    [selectPhoto],
+    [],
   );
 
   const stepPhoto = useCallback(
@@ -156,22 +209,46 @@ export default function BirthdayExperience() {
       if (!modal || modal.type !== "photo") return;
       selectPhoto((modal.index + direction + photoCount) % photoCount);
     },
-    [modal, selectPhoto],
+    [modal, photoCount, selectPhoto],
   );
 
-  const closeModal = useCallback(() => setModal(null), []);
+  const markVisited = useCallback(
+    (index: number) => {
+      setVisited((prev) => {
+        if (prev.includes(index)) return prev;
+        const next = [...prev, index];
+        return next;
+      });
+      chime([659.25, 987.77], 0.04);
+    },
+    [chime],
+  );
 
   /* -------------------------------- Gift --------------------------------- */
 
   const handleGiftOpen = useCallback(() => {
+    if (stageRef.current !== "exploring" || starLitRef.current) return;
     setLetterRead(true);
     setModal({ type: "letter" });
     chime([523.25, 659.25, 783.99, 1046.5], 0.05);
   }, [chime]);
 
-  /* -------------------------------- Star --------------------------------- */
+  const handleGiftLocked = useCallback(() => {
+    showHint(c.hints.memoriesFirst);
+  }, [c.hints.memoriesFirst, showHint]);
 
-  const handleStarLight = useCallback(() => {
+  const handleLetterClose = useCallback(() => {
+    if (!wishDoneRef.current) {
+      setModal({ type: "wish" });
+      chime([783.99, 987.77], 0.035);
+    } else {
+      setModal(null);
+    }
+  }, [chime]);
+
+  /* -------------------------------- Wish --------------------------------- */
+
+  const triggerStarLight = useCallback(() => {
     if (stageRef.current !== "exploring" || starLitRef.current) return;
     starLitRef.current = true;
     setStarLit(true);
@@ -189,18 +266,56 @@ export default function BirthdayExperience() {
     );
   }, [addTimer, chime, reduceMotion]);
 
+  const handleWishArrived = useCallback(() => {
+    if (stageRef.current !== "exploring" || wishDoneRef.current) return;
+    wishDoneRef.current = true;
+    setWishDone(true);
+    setFlying(null);
+    triggerStarLight();
+  }, [triggerStarLight]);
+
+  const submitWish = useCallback(
+    (text: string) => {
+      const clean = text.trim();
+      if (!clean || wishDoneRef.current) return;
+      if (stageRef.current !== "exploring" || starLitRef.current) return;
+      setWishText(clean);
+      setModal(null);
+      setFlying({ id: Date.now(), text: clean });
+      chime([587.33, 739.99, 987.77, 1174.66], 0.06);
+    },
+    [chime],
+  );
+
+  const handleWishClose = useCallback(() => setModal(null), []);
+
+  /* -------------------------------- Star --------------------------------- */
+
+  const handleStarLight = useCallback(() => {
+    if (stageRef.current !== "exploring" || starLitRef.current) return;
+    if (wishDoneRef.current) {
+      triggerStarLight();
+      return;
+    }
+    // The star only lights through a wish: open the wish box for it.
+    setModal({ type: "wish" });
+  }, [triggerStarLight]);
+
+  const handleStarLocked = useCallback(() => {
+    showHint(c.hints.letterFirst);
+  }, [c.hints.letterFirst, showHint]);
+
   /* -------------------------------- Share -------------------------------- */
 
-  const sharingRef = useRef(false);
   const handleShare = useCallback(() => {
-    if (sharingRef.current) return;
-    sharingRef.current = true;
+    if (shareBusyRef.current) return;
+    shareBusyRef.current = true;
     const isTouch =
       navigator.maxTouchPoints > 0 &&
       /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const filename = `Memory-Tree-${content.recipient.name.replace(/[^\w-]+/g, "-") || "wish"}.png`;
-    const shareTitle = `${content.site.title} — a birthday wish for ${content.recipient.name}`;
-    const shareText = fillTemplate(content.ending.greeting);
+    const filename = `Memory-Tree-${CONFIG.name.replace(/[^\w-]+/g, "-") || "wish"}.png`;
+    const shareTitle = fmt(COPY[lang].ending.shareTitle, { name: CONFIG.name });
+    const shareText = fmt(COPY[lang].ending.shareText, { name: CONFIG.name });
 
     const markShared = () => {
       setShared(true);
@@ -209,15 +324,12 @@ export default function BirthdayExperience() {
 
     const run = async () => {
       try {
-        // Paint a keepsake card from the lit scene + the birthday words.
         const sceneCanvas = document.querySelector<HTMLCanvasElement>(
           ".scene-layer canvas",
         );
-        const blob = await buildWishCard(sceneCanvas, content);
+        const blob = await buildWishCard(sceneCanvas, lang);
         const file = new File([blob], filename, { type: "image/png" });
 
-        // On phones, hand the image to the system share sheet when possible
-        // (lets the guest save it to Photos or send it straight away).
         const canShareFiles =
           isTouch &&
           typeof navigator.share === "function" &&
@@ -232,12 +344,10 @@ export default function BirthdayExperience() {
             downloadBlob(blob, filename);
           }
         } else {
-          // Desktop (and browsers without file sharing): save the PNG to the device.
           downloadBlob(blob, filename);
         }
         markShared();
       } catch {
-        // Last resort if the image could not be painted: copy the page link.
         try {
           await navigator.clipboard?.writeText(window.location.href);
           markShared();
@@ -245,26 +355,48 @@ export default function BirthdayExperience() {
           /* nothing else we can do quietly */
         }
       } finally {
-        sharingRef.current = false;
+        shareBusyRef.current = false;
       }
     };
     void run();
-  }, [addTimer]);
+  }, [addTimer, lang]);
 
   /* ------------------------------ Warm images ---------------------------- */
 
   useEffect(() => {
     if (stage !== "exploring") return;
     const timer = window.setTimeout(() => {
-      content.photos.forEach((photo) => {
+      memories.forEach((memory) => {
         const img = new Image();
-        img.src = photo.src;
+        img.src = memory.img;
       });
     }, 400);
     return () => window.clearTimeout(timer);
   }, [stage]);
 
-  const guideVisible = stage === "exploring" && !starLit;
+  /* ------------------------------- Rendering ----------------------------- */
+
+  if (lockAt === undefined) {
+    return (
+      <main className="app-root">
+        <div className="lock-resolving" aria-hidden="true" />
+      </main>
+    );
+  }
+
+  if (lockAt !== null) {
+    return (
+      <LockScreen
+        lang={lang}
+        unlockAt={lockAt}
+        onToggleLang={toggleLang}
+        onUnlocked={() => setLockAt(null)}
+      />
+    );
+  }
+
+  const giftLocked = visited.length < photoCount;
+  const starLocked = !letterRead;
 
   return (
     <main className="app-root">
@@ -272,6 +404,7 @@ export default function BirthdayExperience() {
         {webgl === true && (
           <MemoryTree
             stage={stage}
+            lang={lang}
             visited={visited}
             resetKey={resetKey}
             burstKey={burstKey}
@@ -279,9 +412,22 @@ export default function BirthdayExperience() {
             reduceMotion={reduceMotion}
             letterOpen={modal?.type === "letter"}
             starLit={starLit}
+            giftLocked={giftLocked}
+            starLocked={starLocked}
+            giftLabels={{
+              open: c.gift.open,
+              locked: c.gift.locked,
+              ariaOpen: c.gift.ariaOpen,
+              ariaLocked: c.gift.ariaLocked,
+            }}
+            starLabel={c.star.label}
+            starLockedLabel={c.star.locked}
+            starAria={c.star.aria}
             onOrnamentSelect={openPhoto}
             onGiftOpen={handleGiftOpen}
+            onGiftLocked={handleGiftLocked}
             onStarLight={handleStarLight}
+            onStarLocked={handleStarLocked}
             onSceneReady={() => setSceneReady(true)}
           />
         )}
@@ -290,46 +436,59 @@ export default function BirthdayExperience() {
       <div className="scene-vignette" aria-hidden="true" />
       <div className="scene-grain" aria-hidden="true" />
 
-      {stage !== "finale" && (
-        <Hud
-          stage={stage}
-          visitedCount={visited.length}
-          letterRead={letterRead}
-          starLit={starLit}
-          soundOn={soundOn}
-          onToggleSound={toggleSound}
-          onReplay={replay}
-        />
-      )}
+      <Hud
+        stage={stage}
+        lang={lang}
+        visitedCount={visited.length}
+        letterRead={letterRead}
+        wishDone={wishDone}
+        soundOn={soundOn}
+        onToggleSound={toggleSound}
+        onToggleLang={toggleLang}
+        onReplay={replay}
+      />
 
       <AnimatePresence>
         {stage === "intro" && webgl !== false && (
-          <IntroOverlay key="intro" onBegin={begin} />
+          <IntroOverlay key="intro" lang={lang} onBegin={begin} />
         )}
       </AnimatePresence>
 
       <AnimatePresence mode="wait">
-        {modal?.type === "photo" && (
+        {modal?.type === "photo" && memories[modal.index] && (
           <PhotoViewer
             key={`photo-${modal.index}`}
-            photo={content.photos[modal.index]}
+            memory={memories[modal.index]}
             index={modal.index}
             total={photoCount}
-            visited={visited}
-            onClose={closeModal}
+            visited={visited.includes(modal.index)}
+            lang={lang}
+            onClose={() => setModal(null)}
             onPrev={() => stepPhoto(-1)}
             onNext={() => stepPhoto(1)}
             onSelect={selectPhoto}
+            onRevealed={markVisited}
           />
         )}
 
         {modal?.type === "letter" && (
-          <LetterModal key="letter" letter={content.letter} onClose={closeModal} />
+          <LetterModal key="letter" letter={letter} lang={lang} onClose={handleLetterClose} />
+        )}
+
+        {modal?.type === "wish" && (
+          <WishModal
+            key="wish"
+            lang={lang}
+            initialWish={wishText}
+            onSubmit={submitWish}
+            onClose={handleWishClose}
+          />
         )}
 
         {modal?.type === "ending" && stage === "finale" && (
           <BirthdayEnding
             key="ending"
+            lang={lang}
             shared={shared}
             onShare={handleShare}
             onReplay={replay}
@@ -337,10 +496,40 @@ export default function BirthdayExperience() {
         )}
       </AnimatePresence>
 
-      {/* keeps the HUD guide from flashing during finale, referenced for clarity */}
+      <AnimatePresence>
+        {hint && (
+          <motion.div
+            key={hint.id}
+            className="hint-toast"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, transition: { duration: 0.25 } }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <span className="hint-toast__mark" aria-hidden="true">
+              ✦
+            </span>
+            {hint.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {flying && (
+          <FlyingWish
+            key={flying.id}
+            text={flying.text}
+            label={c.flying}
+            onDone={handleWishArrived}
+          />
+        )}
+      </AnimatePresence>
+
       <span className="sr-only" aria-live="polite">
-        {guideVisible
-          ? `${content.guide.line} ${visited.length} of ${photoCount} memories discovered.`
+        {stage === "exploring"
+          ? `${c.hud.guide} ${visited.length}/${photoCount}`
           : ""}
       </span>
 
@@ -350,7 +539,7 @@ export default function BirthdayExperience() {
             ✦
           </span>
           <p className="scene-loading__script">Memory Tree</p>
-          <p className="scene-loading__text">Lighting the lanterns…</p>
+          <p className="scene-loading__text">{c.loading}</p>
         </div>
       </div>
 
@@ -358,19 +547,64 @@ export default function BirthdayExperience() {
         <div className="webgl-fallback" role="alert">
           <div className="webgl-fallback__card">
             <p className="modal-eyebrow">Memory Tree</p>
-            <h2>A little magic is waiting for you…</h2>
-            <p>
-              This birthday card blooms in 3D, and your browser has WebGL turned off.
-              Open it in a recent version of Chrome, Safari, Edge or Firefox with
-              hardware acceleration enabled to step inside.
-            </p>
+            <h2>{c.webgl.title}</h2>
+            <p>{c.webgl.body}</p>
             <blockquote>
-              “{fillTemplate(content.ending.message)}”
-              <cite>{fillTemplate(content.ending.signoff)}</cite>
+              “{getFinalMessage()}”
+              <cite>{fmt(c.ending.signoff, { from: CONFIG.from })}</cite>
             </blockquote>
           </div>
         </div>
       )}
     </main>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                         Wish flying up to the star                         */
+/* -------------------------------------------------------------------------- */
+
+function FlyingWish({
+  text,
+  label,
+  onDone,
+}: {
+  text: string;
+  label: string;
+  onDone: () => void;
+}) {
+  const doneRef = useRef(false);
+  const finish = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onDone();
+  }, [onDone]);
+
+  // Safety net in case the animation callback is skipped on a slow device.
+  useEffect(() => {
+    const id = window.setTimeout(finish, 2400);
+    return () => window.clearTimeout(id);
+  }, [finish]);
+
+  return (
+    <div className="flying-wish" role="status" aria-live="polite">
+      <motion.p
+        className="flying-wish__text"
+        initial={{ opacity: 0, y: 0, scale: 1 }}
+        animate={{ opacity: [0, 1, 1, 0.35], y: "-42vh", scale: 0.42 }}
+        transition={{ duration: 1.7, times: [0, 0.14, 0.62, 1], ease: [0.3, 0.1, 0.3, 1] }}
+        onAnimationComplete={finish}
+      >
+        <span aria-hidden="true">✦</span> {text}
+      </motion.p>
+      <motion.span
+        className="flying-wish__label"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0, 1, 1, 0] }}
+        transition={{ duration: 1.9, times: [0, 0.2, 0.75, 1] }}
+      >
+        {label}
+      </motion.span>
+    </div>
   );
 }

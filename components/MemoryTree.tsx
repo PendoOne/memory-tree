@@ -30,10 +30,19 @@ import {
   seededRandom,
   treeRadiusAt,
 } from "@/lib/tree";
+import type { Language } from "@/lib/content";
 import type { AnimatedNumber, Stage } from "@/lib/types";
+
+export type GiftLabels = {
+  open: string;
+  locked: string;
+  ariaOpen: string;
+  ariaLocked: string;
+};
 
 type MemoryTreeProps = {
   stage: Stage;
+  lang: Language;
   visited: number[];
   resetKey: number;
   burstKey: number;
@@ -41,14 +50,23 @@ type MemoryTreeProps = {
   reduceMotion: boolean;
   letterOpen: boolean;
   starLit: boolean;
+  giftLocked: boolean;
+  starLocked: boolean;
+  giftLabels: GiftLabels;
+  starLabel: string;
+  starLockedLabel: string;
+  starAria: string;
   onOrnamentSelect: (index: number) => void;
   onGiftOpen: () => void;
+  onGiftLocked: () => void;
   onStarLight: () => void;
+  onStarLocked: () => void;
   onSceneReady?: () => void;
 };
 
 export default function MemoryTree({
   stage,
+  lang,
   visited,
   resetKey,
   burstKey,
@@ -56,9 +74,17 @@ export default function MemoryTree({
   reduceMotion,
   letterOpen,
   starLit,
+  giftLocked,
+  starLocked,
+  giftLabels,
+  starLabel,
+  starLockedLabel,
+  starAria,
   onOrnamentSelect,
   onGiftOpen,
+  onGiftLocked,
   onStarLight,
+  onStarLocked,
   onSceneReady,
 }: MemoryTreeProps) {
   const [softwareGL, setSoftwareGL] = useState(false);
@@ -103,6 +129,7 @@ export default function MemoryTree({
     >
       <Scene
         stage={stage}
+        lang={lang}
         visited={visited}
         resetKey={resetKey}
         burstKey={burstKey}
@@ -110,10 +137,18 @@ export default function MemoryTree({
         reduceMotion={reduceMotion}
         letterOpen={letterOpen}
         starLit={starLit}
+        giftLocked={giftLocked}
+        starLocked={starLocked}
+        giftLabels={giftLabels}
+        starLabel={starLabel}
+        starLockedLabel={starLockedLabel}
+        starAria={starAria}
         lowQuality={mobile || softwareGL}
         onOrnamentSelect={onOrnamentSelect}
         onGiftOpen={onGiftOpen}
+        onGiftLocked={onGiftLocked}
         onStarLight={onStarLight}
+        onStarLocked={onStarLocked}
       />
     </Canvas>
   );
@@ -123,6 +158,7 @@ type SceneProps = Omit<MemoryTreeProps, "onSceneReady"> & { lowQuality: boolean 
 
 function Scene({
   stage,
+  lang,
   visited,
   resetKey,
   burstKey,
@@ -130,10 +166,18 @@ function Scene({
   reduceMotion,
   letterOpen,
   starLit,
+  giftLocked,
+  starLocked,
+  giftLabels,
+  starLabel,
+  starLockedLabel,
+  starAria,
   lowQuality,
   onOrnamentSelect,
   onGiftOpen,
+  onGiftLocked,
   onStarLight,
+  onStarLocked,
 }: SceneProps) {
   const interactive = stage === "exploring" && !starLit;
   const lightRef = useRef({ value: stage === "intro" ? 0.04 : 0.04 });
@@ -206,24 +250,33 @@ function Scene({
       <StringLights lightRef={lightRef} mobile={lowQuality} />
 
       <TreeOrnaments
+        lang={lang}
         visited={visited}
         interactive={interactive}
         onSelect={onOrnamentSelect}
-        mobile={lowQuality}
+        mobile={mobile}
+        lowQuality={lowQuality}
       />
 
       <GiftBox
         interactive={interactive}
+        locked={giftLocked}
         letterOpen={letterOpen}
         resetKey={resetKey}
+        labels={giftLabels}
         onOpen={onGiftOpen}
+        onLocked={onGiftLocked}
       />
 
       <GoldenStar
         interactive={interactive}
+        locked={starLocked}
         lit={starLit}
         resetKey={resetKey}
+        label={starLocked ? starLockedLabel : starLabel}
+        ariaLabel={starAria}
         onLight={onStarLight}
+        onLocked={onStarLocked}
       />
 
       <ParticleEffects

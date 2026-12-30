@@ -3,6 +3,7 @@ export type Stage = "intro" | "awakening" | "exploring" | "finale";
 export type ModalState =
   | { type: "photo"; index: number }
   | { type: "letter" }
+  | { type: "wish" }
   | { type: "ending" }
   | null;
 

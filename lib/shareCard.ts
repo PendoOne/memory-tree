@@ -1,4 +1,9 @@
-import type { BirthdayContent } from "@/lib/content";
+import {
+  CONFIG,
+  getFinalMessage,
+  type Language,
+} from "@/lib/content";
+import { COPY, fmt } from "@/lib/i18n";
 
 const W = 1080;
 const H = 1350;
@@ -74,7 +79,7 @@ function drawFrame(ctx: CanvasRenderingContext2D) {
  */
 export async function buildWishCard(
   sceneCanvas: HTMLCanvasElement | null,
-  data: BirthdayContent,
+  lang: Language,
 ): Promise<Blob> {
   if (typeof document !== "undefined" && document.fonts?.ready) {
     try {
@@ -91,14 +96,16 @@ export async function buildWishCard(
   if (!ctx) throw new Error("Canvas 2D is not available");
   const c = ctx as Spaced;
 
-  const name = data.recipient.name;
-  const sender = data.sender.name;
-  const greeting = data.ending.greeting.replace("{name}", name).replace("{sender}", sender);
-  const comma = greeting.indexOf(",");
-  const greetingFirst = comma >= 0 ? `${greeting.slice(0, comma)},` : greeting;
+  const copy = COPY[lang];
+  const name = CONFIG.name;
+  const greeting = fmt(copy.ending.greeting, { name });
+  const commaMatch = greeting.match(/[,，]/);
+  const comma = commaMatch ? commaMatch.index ?? -1 : -1;
+  const greetingFirst = comma >= 0 ? greeting.slice(0, comma + 1) : greeting;
   const greetingRest = comma >= 0 ? greeting.slice(comma + 1).trim() : "";
-  const message = data.ending.message.replace("{name}", name).replace("{sender}", sender);
-  const signoff = data.ending.signoff.replace("{name}", name).replace("{sender}", sender);
+  const message = getFinalMessage();
+  const signoff = fmt(copy.ending.signoff, { from: CONFIG.from });
+  const eyebrow = copy.shareCard.eyebrow;
 
   /* ------------------------------ backdrop ------------------------------ */
   const base = ctx.createLinearGradient(0, 0, 0, H);
@@ -145,7 +152,7 @@ export async function buildWishCard(
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
 
-  const eyebrow = (data.ending.eyebrow || "A WISH FOR YOU").toUpperCase();
+  const eyebrowText = eyebrow.toUpperCase();
   const firstSize = 84;
   const nameSize = 122;
   const signSize = 82;
@@ -179,8 +186,8 @@ export async function buildWishCard(
   ctx.fillStyle = "#D6AE61";
   spaced(c, "7px");
   ctx.font = '500 21px "Manrope", system-ui, sans-serif';
-  const eyebrowW = ctx.measureText(eyebrow).width;
-  ctx.fillText(eyebrow, W / 2, y);
+  const eyebrowW = ctx.measureText(eyebrowText).width;
+  ctx.fillText(eyebrowText, W / 2, y);
   ctx.strokeStyle = "rgba(214, 174, 97, 0.55)";
   ctx.lineWidth = 1.5;
   for (const dir of [-1, 1]) {
@@ -200,7 +207,7 @@ export async function buildWishCard(
   if (greetingRest) {
     y += 18 + nameSize;
     ctx.fillStyle = "#E7C47F";
-    ctx.font = `400 ${nameSize}px "Italianno", "Cormorant Garamond", cursive`;
+    ctx.font = `400 ${nameSize}px "Italianno", "Cormorant Garamond", "PingFang SC", "Microsoft YaHei", cursive`;
     ctx.fillText(greetingRest, W / 2, y);
   }
 
@@ -229,14 +236,18 @@ export async function buildWishCard(
   // Sign-off
   y += 22 + signSize * 0.62;
   ctx.fillStyle = "#E7C47F";
-  ctx.font = `400 ${signSize}px "Italianno", "Cormorant Garamond", cursive`;
+  ctx.font = `400 ${signSize}px "Italianno", "Cormorant Garamond", "PingFang SC", "Microsoft YaHei", cursive`;
   ctx.fillText(signoff, W / 2, y);
 
-  // Footer
-  ctx.fillStyle = "rgba(214, 174, 97, 0.78)";
-  ctx.font = '500 17px "Manrope", system-ui, sans-serif';
-  spaced(c, "4.5px");
-  ctx.fillText("MEMORY TREE  ·  A LITTLE MAGIC, MADE ONLY FOR YOU", W / 2, H - 88);
+  // A small closing flourish (no branding / watermark).
+  ctx.strokeStyle = "rgba(214, 174, 97, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 46, H - 86);
+  ctx.lineTo(W / 2 + 46, H - 86);
+  ctx.stroke();
+  ctx.fillStyle = "#E7C47F";
+  sparkle(ctx, W / 2, H - 86, 6);
 
   // A few drifting sparks for warmth
   ctx.fillStyle = "rgba(240, 206, 138, 0.7)";

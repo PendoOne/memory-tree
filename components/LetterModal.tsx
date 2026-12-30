@@ -4,14 +4,26 @@ import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 
 import { CloseIcon } from "@/components/icons";
-import type { LetterContent } from "@/lib/content";
+import type { Language } from "@/lib/content";
+import { COPY } from "@/lib/i18n";
+
+type LetterData = {
+  eyebrow: string;
+  title: string;
+  salutation: string;
+  paragraphs: string[];
+  signoff: string;
+  signature: string;
+};
 
 type LetterModalProps = {
-  letter: LetterContent;
+  letter: LetterData;
+  lang: Language;
   onClose: () => void;
 };
 
-export default function LetterModal({ letter, onClose }: LetterModalProps) {
+export default function LetterModal({ letter, lang, onClose }: LetterModalProps) {
+  const c = COPY[lang];
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,7 +53,7 @@ export default function LetterModal({ letter, onClose }: LetterModalProps) {
         className="letter-modal"
         role="dialog"
         aria-modal="true"
-        aria-label={letter.title}
+        aria-label={c.letter.dialogAria.replace("{title}", letter.title)}
         initial={{ opacity: 0, y: 46, rotateX: 7, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
         exit={{ opacity: 0, y: 22, scale: 0.97, transition: { duration: 0.25 } }}
@@ -54,20 +66,22 @@ export default function LetterModal({ letter, onClose }: LetterModalProps) {
           type="button"
           className="letter-close"
           onClick={onClose}
-          aria-label="Fold the letter and return to the tree"
+          aria-label={c.letter.close}
         >
           <CloseIcon />
         </button>
 
         <div className="letter-paper" ref={scrollRef}>
           <div className="letter-paper__inner">
-            <p className="letter-eyebrow">
-              <span aria-hidden="true">✦</span>
-              {letter.eyebrow}
-              <span aria-hidden="true">✦</span>
-            </p>
+            {letter.eyebrow && (
+              <p className="letter-eyebrow">
+                <span aria-hidden="true">✦</span>
+                {letter.eyebrow}
+                <span aria-hidden="true">✦</span>
+              </p>
+            )}
 
-            <p className="letter-salutation">{letter.salutation}</p>
+            {letter.salutation && <p className="letter-salutation">{letter.salutation}</p>}
             <h2 className="letter-title">{letter.title}</h2>
 
             <div className="letter-rule" aria-hidden="true">
@@ -97,11 +111,9 @@ export default function LetterModal({ letter, onClose }: LetterModalProps) {
         </div>
 
         <div className="letter-modal__footer">
-          <span className="letter-modal__footer-text">
-            The star is waiting whenever you are ready
-          </span>
+          <span className="letter-modal__footer-text">{c.letter.footer}</span>
           <button type="button" className="letter-fold-button" onClick={onClose}>
-            Fold the letter
+            {c.letter.fold}
           </button>
         </div>
       </motion.article>
