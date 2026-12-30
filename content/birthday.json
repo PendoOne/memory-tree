@@ -1,0 +1,75 @@
+{
+  "site": {
+    "title": "Memory Tree",
+    "description": "A little magic is waiting for you. Step into a midnight garden, follow the golden lights, and unwrap a birthday wish made only for you."
+  },
+  "recipient": {
+    "name": "Emma"
+  },
+  "sender": {
+    "name": "Alex"
+  },
+  "intro": {
+    "eyebrow": "A birthday keepsake",
+    "title": "Memory Tree",
+    "line": "A little magic is waiting for you...",
+    "cta": "Click to begin"
+  },
+  "guide": {
+    "line": "Touch a glass ornament, unwrap the gift, then light the star."
+  },
+  "photos": [
+    {
+      "id": "first-lights",
+      "src": "photos/memory-01.jpg",
+      "title": "The night we found the lights",
+      "date": "December, last winter",
+      "text": "You tugged my sleeve and pulled me down that narrow alley because you spotted the fairy lights from the corner. We stayed until the snow soaked through our gloves — and I remember thinking I'd follow you down any street, anywhere.",
+      "accent": "#D6AE61"
+    },
+    {
+      "id": "the-cabin",
+      "src": "photos/memory-02.jpg",
+      "title": "Our cabin in the pines",
+      "date": "A quiet January",
+      "text": "No signal, one fireplace, and a tiny kitchen that smelled of cinnamon. We played cards until midnight and you cheated shamelessly. It is still the softest, warmest place I have ever been.",
+      "accent": "#78A58C"
+    },
+    {
+      "id": "that-laugh",
+      "src": "photos/memory-03.jpg",
+      "title": "That laugh of yours",
+      "date": "A night like this one",
+      "text": "I cannot remember what I said to make you laugh like that, only that I would spend all my days trying to hear it again. The whole world goes quiet and golden when you smile with your eyes closed.",
+      "accent": "#C4745F"
+    },
+    {
+      "id": "morning-light",
+      "src": "photos/memory-04.jpg",
+      "title": "Two cups, one sunrise",
+      "date": "The morning after",
+      "text": "You always take the cup on the left. We sat on the windowsill with our shoulders touching and watched the sun climb over the pines. Somehow, ordinary mornings became my favorite part of us.",
+      "accent": "#E8DCC0"
+    }
+  ],
+  "letter": {
+    "eyebrow": "A letter kept beneath the tree",
+    "title": "To my dearest Emma,",
+    "salutation": "Happy birthday, my love.",
+    "paragraphs": [
+      "I wanted to give you something that could not be wrapped in paper. So I gathered a few of our moments — the lights, the cabin, that laugh, all those ordinary mornings — and hung them on a tree.",
+      "You have a way of making everything feel a little more alive. You notice the small beautiful things: the first snow on a windowsill, a song playing in a shop, the exact moment tea is warm enough to hold. Being loved by you has taught me to look up more often.",
+      "I hope this year is gentle with you. I hope it is full of long dinners, spontaneous detours, and the kind of laughter that makes your cheeks hurt. And on the days that feel heavy, I hope you remember that you are deeply, endlessly loved.",
+      "Thank you for being my favorite person to come home to. Here is to you, today and every day after.",
+      "Now close your eyes, make a wish, and look up at the star."
+    ],
+    "signoff": "With all my love,",
+    "signature": "Alex"
+  },
+  "ending": {
+    "eyebrow": "Make a wish",
+    "greeting": "Happy Birthday, {name}!",
+    "message": "May this year feel like golden light on a winter night — warm, a little magical, and full of moments worth keeping. I am so glad I get to spend them with you.",
+    "signoff": "With love, {sender}"
+  }
+}

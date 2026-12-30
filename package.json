@@ -1,0 +1,39 @@
+{
+  "name": "memory-tree",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Memory Tree — an interactive 3D birthday card.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "export": "NEXT_EXPORT=1 next build && node scripts/fix-export.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.2.5",
+    "@fontsource/italianno": "^5.2.5",
+    "@fontsource/manrope": "^5.2.5",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "3.2.4",
+    "framer-motion": "12.43.0",
+    "gsap": "3.15.1",
+    "next": "15.5.31",
+    "postprocessing": "6.39.6",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.188.0",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3"
+  }
+}
