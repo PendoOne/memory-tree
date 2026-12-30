@@ -109,7 +109,7 @@ export default function BirthdayEnding({
         <motion.div className="ending__actions" variants={item}>
           <button type="button" className="ending__button ending__button--primary" onClick={onShare}>
             <ShareIcon width={16} height={16} />
-            <span>{shared ? "Shared with love" : "Share this wish"}</span>
+            <span>{shared ? "Saved to your device" : "Share this wish"}</span>
           </button>
           <button type="button" className="ending__button ending__button--ghost" onClick={onReplay}>
             <ReplayIcon width={16} height={16} />

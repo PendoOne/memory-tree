@@ -10,6 +10,7 @@ import IntroOverlay from "@/components/IntroOverlay";
 import LetterModal from "@/components/LetterModal";
 import PhotoViewer from "@/components/PhotoViewer";
 import { content, fillTemplate, photoCount } from "@/lib/content";
+import { buildWishCard, downloadBlob } from "@/lib/shareCard";
 import type { ModalState, Stage } from "@/lib/types";
 import { useAmbientAudio } from "@/lib/useAmbientAudio";
 
@@ -190,32 +191,64 @@ export default function BirthdayExperience() {
 
   /* -------------------------------- Share -------------------------------- */
 
+  const sharingRef = useRef(false);
   const handleShare = useCallback(() => {
-    const url = window.location.href;
-    const shareData = {
-      title: `${content.site.title} — a birthday wish for ${content.recipient.name}`,
-      text: fillTemplate(content.ending.greeting),
-      url,
-    };
+    if (sharingRef.current) return;
+    sharingRef.current = true;
     const isTouch =
       navigator.maxTouchPoints > 0 &&
       /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const filename = `Memory-Tree-${content.recipient.name.replace(/[^\w-]+/g, "-") || "wish"}.png`;
+    const shareTitle = `${content.site.title} — a birthday wish for ${content.recipient.name}`;
+    const shareText = fillTemplate(content.ending.greeting);
+
+    const markShared = () => {
+      setShared(true);
+      addTimer(() => setShared(false), 3600);
+    };
 
     const run = async () => {
       try {
-        if (isTouch && typeof navigator.share === "function") {
-          await navigator.share(shareData);
-          setShared(true);
-        } else if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(url);
-          setShared(true);
+        // Paint a keepsake card from the lit scene + the birthday words.
+        const sceneCanvas = document.querySelector<HTMLCanvasElement>(
+          ".scene-layer canvas",
+        );
+        const blob = await buildWishCard(sceneCanvas, content);
+        const file = new File([blob], filename, { type: "image/png" });
+
+        // On phones, hand the image to the system share sheet when possible
+        // (lets the guest save it to Photos or send it straight away).
+        const canShareFiles =
+          isTouch &&
+          typeof navigator.share === "function" &&
+          typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [file] });
+
+        if (canShareFiles) {
+          try {
+            await navigator.share({ files: [file], title: shareTitle, text: shareText });
+          } catch (error) {
+            if ((error as DOMException)?.name === "AbortError") return;
+            downloadBlob(blob, filename);
+          }
+        } else {
+          // Desktop (and browsers without file sharing): save the PNG to the device.
+          downloadBlob(blob, filename);
         }
+        markShared();
       } catch {
-        // The guest dismissed the native share sheet; nothing to undo.
+        // Last resort if the image could not be painted: copy the page link.
+        try {
+          await navigator.clipboard?.writeText(window.location.href);
+          markShared();
+        } catch {
+          /* nothing else we can do quietly */
+        }
+      } finally {
+        sharingRef.current = false;
       }
     };
     void run();
-    addTimer(() => setShared(false), 3200);
   }, [addTimer]);
 
   /* ------------------------------ Warm images ---------------------------- */

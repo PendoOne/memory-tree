@@ -76,6 +76,7 @@ export default function MemoryTree({
         antialias: true,
         alpha: false,
         stencil: false,
+        preserveDrawingBuffer: true,
         powerPreference: "high-performance",
       }}
       camera={{ fov: 36, near: 0.1, far: 90, position: [0, 2.6, 14.3] }}
